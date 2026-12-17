@@ -80,5 +80,25 @@ class WebTests(unittest.TestCase):
         self.assertGreaterEqual(self.ping["t"], voor)
 
 
+class StandaardAgendaTests(unittest.TestCase):
+    def test_agendas_wordt_aangemaakt_als_het_ontbreekt(self):
+        with tempfile.TemporaryDirectory() as d:
+            dagweb.INVOER = Path(d) / "invoer"
+            dagweb.UIT = Path(d) / "dagen"
+            dagweb.zorg_voor_mappen()
+            tekst = (dagweb.INVOER / "agendas.csv").read_text(encoding="utf-8")
+            self.assertIn("Arjan;Pietersma, F.S.", tekst)
+            self.assertTrue((dagweb.UIT).is_dir())
+
+    def test_bestaand_agendas_wordt_niet_overschreven(self):
+        with tempfile.TemporaryDirectory() as d:
+            dagweb.INVOER = Path(d) / "invoer"
+            dagweb.UIT = Path(d) / "dagen"
+            dagweb.INVOER.mkdir()
+            (dagweb.INVOER / "agendas.csv").write_text("trainer;agenda\nX;Y\n", encoding="utf-8")
+            dagweb.zorg_voor_mappen()
+            self.assertIn("X;Y", (dagweb.INVOER / "agendas.csv").read_text(encoding="utf-8"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -173,9 +173,24 @@ def maak_snelkoppeling():
     subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=False)
 
 
-def start():
+STANDAARD_AGENDAS = """trainer;agenda
+Arjan;Pietersma, F.S.
+Frank;Pietersma, F.S.
+Anoeska;Pietersma, F.S.
+"""
+
+
+def zorg_voor_mappen():
+    """Maakt de mappen en, als die er nog niet is, het agendabestand (alle trainers naar één agenda)."""
     INVOER.mkdir(exist_ok=True)
     UIT.mkdir(exist_ok=True)
+    agendas = INVOER / "agendas.csv"
+    if not agendas.exists():
+        agendas.write_text(STANDAARD_AGENDAS, encoding="utf-8")
+
+
+def start():
+    zorg_voor_mappen()
     server, token, laatste_ping = maak_server(INVOER, UIT)
     url = f"http://127.0.0.1:{server.server_address[1]}/?t={token}"
 

@@ -8,7 +8,7 @@ op de pc van de praktijk, in de map `invoer` naast het programma.
 
 ## Gebruik (Windows)
 1. Installeer Python (python.org, met "Add to PATH") en draai eenmalig `python -m pip install openpyxl`.
-2. Zet in de map `invoer`: de Trainin-export (xlsx of csv), `koppeling.csv` en `agendas.csv`.
+2. Zet in de map `invoer`: de Trainin-export (xlsx of csv) en `koppeling.csv`. Het agendabestand maakt het programma zelf aan.
 3. Dubbelklik op `start_dagoverzicht.pyw`. Het venster opent in Edge. De eerste keer komt er een
    snelkoppeling op het bureaublad.
 4. Kies de bestanden, de datum en klik op **Maak overzicht**. De uitvoer komt in de map `dagen`.
