@@ -30,3 +30,11 @@ Het venster stopt vanzelf ongeveer 30 seconden nadat je het sluit.
 
 ## Tests
     python -m unittest discover -s tests
+
+## Updates
+In het venster: **Controleer op update**. Is er een nieuwe versie, dan verschijnt **Installeer update**.
+Het programma downloadt alleen de release van deze repository, controleert de SHA-256 en zet de
+bestanden pas neer als alles klopt. Daarna start het zichzelf opnieuw.
+
+**Nieuwe versie uitbrengen:** verhoog `VERSIE` (bijvoorbeeld naar `0.2.0`) en push naar `main`.
+De workflow `release.yml` maakt dan de release met `Dagoverzicht.zip` en de controle-som.

@@ -13,11 +13,13 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import gui
+import update
 
 HIER = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 INVOER = HIER / "invoer"
@@ -39,7 +41,7 @@ button{margin:16px 12px 0 0;padding:8px 16px;font-size:14px}
 pre{background:#f5f5f5;padding:12px;border-radius:4px;min-height:220px;white-space:pre-wrap}
 .hint{color:#666;font-size:12px}
 </style></head><body>
-<h1>Dagoverzicht Trainin / Intramed</h1>
+<h1>Dagoverzicht Trainin / Intramed <small style="color:#888">versie {{VERSIE}}</small></h1>
 <label>Trainin-export</label><select id="lijst">{{EXPORTS}}</select>
 <label>koppeling.csv</label><select id="koppeling">{{CSVS}}</select>
 <label>agendas.csv</label><select id="agendas">{{CSVS}}</select>
@@ -48,6 +50,9 @@ pre{background:#f5f5f5;padding:12px;border-radius:4px;min-height:220px;white-spa
 <div class="hint">Zet je bestanden in de map 'invoer' naast het programma. Daarna is het hier zichtbaar.</div>
 <button onclick="maak()">Maak overzicht</button>
 <button onclick="openMap()">Open uitvoermap</button>
+<button onclick="zoekUpdate()">Controleer op update</button>
+<button id="installeer" onclick="installeer()" style="display:none">Installeer update</button>
+<div id="updatestatus" class="hint"></div>
 <pre id="uitvoer"></pre>
 <script>
 const T = "{{TOKEN}}";
@@ -63,6 +68,26 @@ function maak(){
     .then(r => uit.textContent = r.tekst);
 }
 function openMap(){ post("/api/open-map", {}); }
+function zoekUpdate(){
+  const s = document.getElementById("updatestatus");
+  s.textContent = "Bezig met controleren...";
+  post("/api/update-check", {}).then(r => {
+    if (r.fout) { s.textContent = r.fout; return; }
+    if (r.beschikbaar) {
+      s.textContent = "Nieuwe versie " + r.nieuw + " beschikbaar (nu " + r.huidig + ").";
+      document.getElementById("installeer").style.display = "inline-block";
+    } else {
+      s.textContent = "Je hebt de nieuwste versie (" + r.huidig + ").";
+    }
+  });
+}
+function installeer(){
+  const s = document.getElementById("updatestatus");
+  s.textContent = "Bezig met installeren...";
+  post("/api/update", {}).then(r => {
+    s.textContent = r.fout ? r.fout : "Bijgewerkt naar " + r.versie + ". Het programma start opnieuw.";
+  });
+}
 setInterval(() => post("/api/ping"), 5000);
 post("/api/ping");
 </script></body></html>"""
@@ -109,7 +134,8 @@ def maak_handler(invoer, uit, token, laatste_ping):
             pagina = (PAGINA.replace("{{EXPORTS}}", _opties(_bestanden(invoer, {".xlsx", ".xlsm", ".csv"})))
                             .replace("{{CSVS}}", _opties(_bestanden(invoer, {".csv"})))
                             .replace("{{VANDAAG}}", date.today().isoformat())
-                            .replace("{{TOKEN}}", token))
+                            .replace("{{TOKEN}}", token)
+                            .replace("{{VERSIE}}", update.lees_versie(HIER)))
             self._stuur(200, pagina)
 
         def do_POST(self):
@@ -125,6 +151,30 @@ def maak_handler(invoer, uit, token, laatste_ping):
                 if os.name == "nt" and uit.is_dir():
                     os.startfile(uit)
                 return self._json(200, {"ok": True})
+            if pad == "/api/update-check":
+                huidig = update.lees_versie(HIER)
+                info = update.haal_release_op(huidig)
+                info["huidig"] = huidig
+                if info.get("url"):
+                    _UPDATE["info"] = info
+                return self._json(200, info)
+            if pad == "/api/update":
+                info = _UPDATE.get("info")
+                if not info or not info.get("beschikbaar"):
+                    return self._json(400, {"fout": "Geen update gevonden. Controleer eerst op updates."})
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(
+                            info["url"], headers={"User-Agent": "Dagoverzicht"}), timeout=120) as r:
+                        data = r.read()
+                    with urllib.request.urlopen(urllib.request.Request(
+                            info["sha_url"], headers={"User-Agent": "Dagoverzicht"}), timeout=30) as r:
+                        sha = r.read().decode("utf-8")
+                except Exception as fout:
+                    return self._json(200, {"fout": f"Downloaden mislukt: {fout}. Er is niets veranderd."})
+                resultaat = update.pas_update_toe(data, sha, info["nieuw"], HIER)
+                if resultaat.get("ok"):
+                    threading.Thread(target=_herstart, daemon=True).start()
+                return self._json(200, resultaat)
             if pad == "/api/draai":
                 exports = _bestanden(invoer, {".xlsx", ".xlsm", ".csv"})
                 csvs = _bestanden(invoer, {".csv"})
@@ -139,6 +189,21 @@ def maak_handler(invoer, uit, token, laatste_ping):
             return self._json(404, {"tekst": "Onbekende opdracht."})
 
     return Handler
+
+
+_UPDATE = {}
+_SERVER = None
+
+
+def _herstart():
+    """Na een update: nieuwe versie starten en deze stoppen."""
+    time.sleep(1.5)
+    exe = sys.executable
+    if exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+        exe = exe[:-10] + "pythonw.exe"
+    subprocess.Popen([exe, str(HIER / "start_dagoverzicht.pyw")], cwd=str(HIER))
+    if _SERVER is not None:
+        _SERVER.shutdown()
 
 
 def maak_server(invoer, uit, token=None):
@@ -245,7 +310,9 @@ def zorg_voor_mappen():
 
 def start():
     zorg_voor_mappen()
+    global _SERVER
     server, token, laatste_ping = maak_server(INVOER, UIT)
+    _SERVER = server
     url = f"http://127.0.0.1:{server.server_address[1]}/?t={token}"
 
     def bewaak():

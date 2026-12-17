@@ -1,0 +1,38 @@
+name: Release maken
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    # Zet in GitHub bij Settings → Environments → release een 'required reviewer',
+    # dan moet je elke release goedkeuren.
+    environment: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Versie lezen
+        id: versie
+        run: echo "v=$(tr -d '[:space:]' < VERSIE)" >> "$GITHUB_OUTPUT"
+      - name: Zip maken
+        run: |
+          mkdir -p uit/Dagoverzicht
+          cp -r dagweb.py gui.py dagrun.py declaratie.py sessie.py stappenplan.py matcher.py \
+                start_dagoverzicht.pyw start_dagoverzicht.bat README.md VERSIE uit/Dagoverzicht/
+          cd uit && zip -qr ../Dagoverzicht.zip Dagoverzicht && cd ..
+          sha256sum Dagoverzicht.zip > Dagoverzicht.zip.sha256
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.versie.outputs.v }}
+          name: Dagoverzicht ${{ steps.versie.outputs.v }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          files: |
+            Dagoverzicht.zip
+            Dagoverzicht.zip.sha256
+          body: Download Dagoverzicht.zip, pak hem uit en volg README.md.
