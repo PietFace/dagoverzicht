@@ -32,28 +32,62 @@ EDGE = [
 
 PAGINA = """<!DOCTYPE html>
 <html lang="nl"><head><meta charset="utf-8"><title>Dagoverzicht</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <style>
-body{font-family:Segoe UI,Arial,sans-serif;margin:24px;color:#222}
-h1{font-size:20px;margin:0 0 16px}
-label{display:block;margin-top:10px;font-weight:600}
-select,input{width:100%;max-width:640px;padding:6px;font-size:14px}
-button{margin:16px 12px 0 0;padding:8px 16px;font-size:14px}
-pre{background:#f5f5f5;padding:12px;border-radius:4px;min-height:220px;white-space:pre-wrap}
-.hint{color:#666;font-size:12px}
+:root{--donker:#1f4e5f;--accent:#2a7f8f;--licht:#f3f6f8;--tekst:#1d2a31;--grijs:#6b7b84;--ok:#e6f4ea;--ok-t:#1e6b34;--fout:#fdecea;--fout-t:#9b1c1c}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",system-ui,Arial,sans-serif;background:var(--licht);color:var(--tekst);font-size:14px}
+header{background:linear-gradient(90deg,var(--donker),var(--accent));color:#fff;padding:18px 28px;display:flex;align-items:center;justify-content:space-between}
+header h1{font-size:18px;margin:0;font-weight:600;letter-spacing:.2px}
+.pil{background:rgba(255,255,255,.18);border-radius:999px;padding:4px 12px;font-size:12px}
+main{max-width:980px;margin:22px auto;padding:0 20px;display:grid;gap:18px}
+.kaart{background:#fff;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.08);padding:20px 22px}
+.kaart h2{font-size:14px;margin:0 0 14px;color:var(--donker);text-transform:uppercase;letter-spacing:.6px}
+.rooster{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
+.veld label{display:block;font-weight:600;margin-bottom:6px;font-size:13px}
+select,input{width:100%;padding:9px 10px;border:1px solid #cfd8dc;border-radius:8px;font-size:14px;background:#fff;color:var(--tekst)}
+select:focus,input:focus{outline:2px solid var(--accent);border-color:transparent}
+.hint{color:var(--grijs);font-size:12px;margin-top:12px}
+.knoppen{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+button{padding:9px 16px;border-radius:8px;border:1px solid #cfd8dc;background:#fff;color:var(--tekst);font-size:14px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button.primair{background:var(--donker);color:#fff;border-color:var(--donker);font-weight:600}
+button.primair:hover{background:var(--accent)}
+#updatestatus{margin-left:auto;font-size:13px;color:var(--grijs)}
+#uitvoer{white-space:pre-wrap;font-family:Consolas,"Courier New",monospace;font-size:13px;line-height:1.5;min-height:200px;padding:14px;border-radius:8px;background:#fbfcfd;border:1px solid #e3e9ec;margin:0}
+#uitvoer.ok{background:var(--ok);color:var(--ok-t);border-color:#bfe3c9}
+#uitvoer.fout{background:var(--fout);color:var(--fout-t);border-color:#f5c2be}
+.melding{font-size:13px;padding:8px 12px;border-radius:8px;display:inline-block}
+.melding.ok{background:var(--ok);color:var(--ok-t)}
+.melding.fout{background:var(--fout);color:var(--fout-t)}
+@media (max-width:700px){.rooster{grid-template-columns:1fr}#updatestatus{margin-left:0;width:100%}}
 </style></head><body>
-<h1>Dagoverzicht Trainin / Intramed <small style="color:#888">versie {{VERSIE}}</small></h1>
-<label>Trainin-export</label><select id="lijst">{{EXPORTS}}</select>
-<label>koppeling.csv</label><select id="koppeling">{{KOPPELING}}</select>
-<label>agendas.csv</label><select id="agendas">{{AGENDAS}}</select>
-<label>Datum (JJJJ-MM-DD)</label><input id="datum" value="{{VANDAAG}}">
-<label>Formaat export</label><select id="formaat"><option value="sessie">sessie-overzicht</option><option value="declaratie">declaratie (oud tabblad)</option></select>
-<div class="hint">Zet je bestanden in de map 'invoer' naast het programma. Daarna is het hier zichtbaar.</div>
-<button onclick="maak()">Maak overzicht</button>
-<button onclick="openMap()">Open uitvoermap</button>
-<button onclick="zoekUpdate()">Controleer op update</button>
-<button id="installeer" onclick="installeer()" style="display:none">Installeer update</button>
-<div id="updatestatus" class="hint"></div>
-<pre id="uitvoer"></pre>
+<header><h1>Dagoverzicht Trainin / Intramed</h1><span class="pil">versie {{VERSIE}}</span></header>
+<main>
+<section class="kaart">
+  <h2>Bestanden en datum</h2>
+  <div class="rooster">
+    <div class="veld"><label for="lijst">Trainin-export</label><select id="lijst">{{EXPORTS}}</select></div>
+    <div class="veld"><label for="formaat">Formaat export</label>
+      <select id="formaat"><option value="sessie">sessie-overzicht</option><option value="declaratie">declaratie (oud tabblad)</option></select></div>
+    <div class="veld"><label for="koppeling">koppeling.csv</label><select id="koppeling">{{KOPPELING}}</select></div>
+    <div class="veld"><label for="agendas">agendas.csv</label><select id="agendas">{{AGENDAS}}</select></div>
+    <div class="veld"><label for="datum">Datum (JJJJ-MM-DD)</label><input id="datum" value="{{VANDAAG}}"></div>
+  </div>
+  <div class="hint">Zet je bestanden in de map <b>invoer</b> naast het programma. Daarna verschijnen ze hier.</div>
+  <div class="knoppen">
+    <button class="primair" onclick="maak()">Maak overzicht</button>
+    <button onclick="openMap()">Open uitvoermap</button>
+    <button onclick="zoekUpdate()">Controleer op update</button>
+    <button id="installeer" onclick="installeer()" style="display:none">Installeer update</button>
+    <span id="updatestatus"></span>
+  </div>
+</section>
+<section class="kaart">
+  <h2>Uitvoer</h2>
+  <pre id="uitvoer">Kies de bestanden en klik op Maak overzicht.</pre>
+</section>
+</main>
 <script>
 const T = "{{TOKEN}}";
 const uit = document.getElementById("uitvoer");
@@ -62,13 +96,14 @@ async function post(pad, body){
   const r = await fetch(pad, {method:"POST", headers:{"X-Token":T,"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
   return r.json();
 }
+function zet(el, tekst, soort){ el.textContent = tekst; el.className = soort || ""; }
 function maak(){
   for (const id of ["lijst","koppeling","agendas"]) {
-    if (!v(id)) { uit.textContent = "Kies eerst een bestand bij " + (id === "lijst" ? "Trainin-export" : id + ".csv") + " (zet het bestand in de map invoer)."; return; }
+    if (!v(id)) { zet(uit, "Kies eerst een bestand bij " + (id === "lijst" ? "Trainin-export" : id + ".csv") + " (zet het bestand in de map invoer).", "fout"); return; }
   }
-  uit.textContent = "Bezig...";
+  zet(uit, "Bezig...");
   post("/api/draai", {lijst:v("lijst"), koppeling:v("koppeling"), agendas:v("agendas"), datum:v("datum"), formaat:v("formaat")})
-    .then(r => uit.textContent = r.tekst);
+    .then(r => zet(uit, r.tekst, r.gelukt ? "ok" : "fout"));
 }
 function openMap(){ post("/api/open-map", {}); }
 function zoekUpdate(){
