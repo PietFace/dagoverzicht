@@ -1,0 +1,32 @@
+# Dagoverzicht Trainin → Intramed
+
+Lokaal hulpprogramma voor de declaratie van groepslessen op indicatie. Het maakt per dag een
+werklijst en een stappenplan. Er wordt niets ingevoerd in Intramed en er gaat niets het internet op.
+
+**Geen gegevens in deze repository.** Exports, koppelingen en agendabestanden met echte namen blijven
+op de pc van de praktijk, in de map `invoer` naast het programma.
+
+## Gebruik (Windows)
+1. Installeer Python (python.org, met "Add to PATH") en draai eenmalig `python -m pip install openpyxl`.
+2. Zet in de map `invoer`: de Trainin-export (xlsx of csv), `koppeling.csv` en `agendas.csv`.
+3. Dubbelklik op `start_dagoverzicht.pyw`. Het venster opent in Edge. De eerste keer komt er een
+   snelkoppeling op het bureaublad.
+4. Kies de bestanden, de datum en klik op **Maak overzicht**. De uitvoer komt in de map `dagen`.
+
+Het venster stopt vanzelf ongeveer 30 seconden nadat je het sluit.
+
+## Formaten
+- `koppeling.csv`: `naam;patient_nr` (naam exact zoals in Trainin)
+- `agendas.csv`: `trainer;agenda`
+- Export: `--formaat sessie` (sessie-overzicht, met "Deelnemers aanwezig" en "Klantgroep")
+  of `declaratie` (oud tabblad "Declaratie (aanwezig)")
+
+## Regels
+- Declareren: alleen aanwezig (1) en Klantgroep = Indicatie.
+- Code per les: op basis van **alle** aanwezigen in die les (abonnement én indicatie):
+  1 → 1000, 2 → 1316, 3 → 1317, 4 → 1318, 5 of meer → 1319.
+- Stappenplan: vaste kern (standaard 75% van de sessies), uit de agenda halen, los toevoegen
+  (kandidaat voor kern vanaf 50%). Instellingen in `stappenplan.py`.
+
+## Tests
+    python -m unittest discover -s tests

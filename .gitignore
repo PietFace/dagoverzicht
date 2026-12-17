@@ -1,0 +1,9 @@
+invoer/
+dagen/
+__pycache__/
+*.pyc
+*.xlsx
+*.csv
+dist/
+build/
+*.spec

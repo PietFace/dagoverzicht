@@ -1,0 +1,84 @@
+import json
+import tempfile
+import threading
+import unittest
+import http.client
+from pathlib import Path
+
+import openpyxl
+
+import dagweb
+
+
+class WebTests(unittest.TestCase):
+    def setUp(self):
+        self.d = tempfile.TemporaryDirectory()
+        base = Path(self.d.name)
+        self.invoer = base / "invoer"
+        self.invoer.mkdir()
+        self.uit = base / "dagen"
+        self.uit.mkdir()
+        wb = openpyxl.Workbook()
+        ws = wb.active
+        ws.append(["Sessie starttijd", "Sessie eindtijd", "Voornaam", "Achternaam", "Sessie",
+                   "Trainer", "Deelnemers aanwezig", "Klantgroep"])
+        ws.append(["2026-12-17 09:00:00", "2026-12-17 10:00:00", "Anna", "Test", "Rugschool",
+                   "Frank", 1, "Indicatie"])
+        wb.save(self.invoer / "sessies.xlsx")
+        (self.invoer / "koppeling.csv").write_text("naam;patient_nr\nAnna Test;999001\n", encoding="utf-8")
+        (self.invoer / "agendas.csv").write_text("trainer;agenda\nFrank;Pietersma, F.S.\n", encoding="utf-8")
+        self.server, self.token, self.ping = dagweb.maak_server(self.invoer, self.uit, token="testtoken")
+        self.poort = self.server.server_address[1]
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        self.d.cleanup()
+
+    def vraag(self, methode, pad, body=None, token="testtoken"):
+        c = http.client.HTTPConnection("127.0.0.1", self.poort, timeout=10)
+        headers = {"X-Token": token, "Content-Type": "application/json"} if token else {}
+        c.request(methode, pad, body=json.dumps(body) if body is not None else None, headers=headers)
+        r = c.getresponse()
+        data = r.read().decode("utf-8")
+        c.close()
+        return r.status, data
+
+    def test_pagina_zonder_token_geweigerd(self):
+        status, _ = self.vraag("GET", "/")
+        self.assertEqual(status, 403)
+
+    def test_pagina_met_token_toont_bestanden(self):
+        status, data = self.vraag("GET", "/?t=testtoken")
+        self.assertEqual(status, 200)
+        self.assertIn("sessies.xlsx", data)
+        self.assertIn("koppeling.csv", data)
+
+    def test_draai_werkt(self):
+        status, data = self.vraag("POST", "/api/draai", {
+            "lijst": "sessies.xlsx", "koppeling": "koppeling.csv", "agendas": "agendas.csv",
+            "datum": "2026-12-17", "formaat": "sessie"}, token="testtoken")
+        self.assertEqual(status, 200)
+        antwoord = json.loads(data)
+        self.assertTrue(antwoord["gelukt"])
+        self.assertIn("Klaar voor invoer: 1", antwoord["tekst"])
+
+    def test_bestand_buiten_lijst_geweigerd(self):
+        status, data = self.vraag("POST", "/api/draai", {
+            "lijst": "../geheim.xlsx", "koppeling": "koppeling.csv", "agendas": "agendas.csv",
+            "datum": "2026-12-17", "formaat": "sessie"}, token="testtoken")
+        self.assertEqual(status, 400)
+
+    def test_post_zonder_token_geweigerd(self):
+        status, _ = self.vraag("POST", "/api/ping", {}, token=None)
+        self.assertEqual(status, 403)
+
+    def test_ping_werkt_bij(self):
+        voor = self.ping["t"]
+        self.vraag("POST", "/api/ping", {}, token="testtoken")
+        self.assertGreaterEqual(self.ping["t"], voor)
+
+
+if __name__ == "__main__":
+    unittest.main()
