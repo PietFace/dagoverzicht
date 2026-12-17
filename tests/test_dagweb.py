@@ -26,7 +26,7 @@ class WebTests(unittest.TestCase):
                    "Frank", 1, "Indicatie"])
         wb.save(self.invoer / "sessies.xlsx")
         (self.invoer / "koppeling.csv").write_text("naam;patient_nr\nAnna Test;999001\n", encoding="utf-8")
-        (self.invoer / "agendas.csv").write_text("trainer;agenda\nFrank;Pietersma, F.S.\n", encoding="utf-8")
+        (self.invoer / "agendas.csv").write_text("trainer;agenda\nFrank;Agenda Test\n", encoding="utf-8")
         self.server, self.token, self.ping = dagweb.maak_server(self.invoer, self.uit, token="testtoken")
         self.poort = self.server.server_address[1]
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
@@ -87,7 +87,7 @@ class StandaardAgendaTests(unittest.TestCase):
             dagweb.UIT = Path(d) / "dagen"
             dagweb.zorg_voor_mappen()
             tekst = (dagweb.INVOER / "agendas.csv").read_text(encoding="utf-8")
-            self.assertIn("Arjan;Pietersma, F.S.", tekst)
+            self.assertEqual(tekst.strip(), "trainer;agenda")
             self.assertTrue((dagweb.UIT).is_dir())
 
     def test_bestaand_agendas_wordt_niet_overschreven(self):

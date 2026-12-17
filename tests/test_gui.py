@@ -27,7 +27,7 @@ class DraaiTests(unittest.TestCase):
         self.koppeling = base / "koppeling.csv"
         self.koppeling.write_text("naam;patient_nr\nAnna Test;999001\n", encoding="utf-8")
         self.agendas = base / "agendas.csv"
-        self.agendas.write_text("trainer;agenda\nFrank;Pietersma, F.S.\n", encoding="utf-8")
+        self.agendas.write_text("trainer;agenda\nFrank;Agenda Test\n", encoding="utf-8")
         self.uit = base / "dagen"
 
     def tearDown(self):

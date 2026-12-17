@@ -1,4 +1,4 @@
-"""Updates via GitHub-releases, zoals in de Rozengracht-inbox.
+"""Updates via GitHub-releases.
 
 Een release bevat Dagoverzicht.zip en Dagoverzicht.zip.sha256. Het programma:
 1. vraagt de nieuwste release op,

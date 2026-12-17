@@ -21,7 +21,7 @@ class DagTests(unittest.TestCase):
             regel("D", "2026-12-16", "10:00", "Nek", "Arjan", product="Geen product gekoppeld"),
         ]
         self.koppeling = {"A": "1", "B": "2", "C": "3"}
-        self.agendas = {"Frank": "Pietersma, F.S.", "Arjan": "Pietersma, F.S."}
+        self.agendas = {"Frank": "Agenda Test", "Arjan": "Agenda Test"}
 
     def test_alleen_gekozen_dag(self):
         werklijst, _ = werklijst_voor_dag(self.rijen, self.koppeling, self.agendas, "2026-12-16")

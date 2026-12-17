@@ -238,7 +238,7 @@ def open_venster(url):
 
 def _lnk_bytes(doel, argumenten, werkmap, icoon, naam):
     """Schrijft een Windows-snelkoppeling (.lnk) zonder PowerShell of COM.
-    (Overgenomen uit de Rozengracht-inbox: PowerShell mag onder Smart App Control vaak geen COM maken.)"""
+    Geen PowerShell of COM: die worden onder Smart App Control vaak geblokkeerd."""
     import struct
     flags = 0x02 | 0x04 | 0x10 | 0x20 | 0x40 | 0x80  # LinkInfo, Name, WorkingDir, Arguments, IconLocation, Unicode
     kop = struct.pack("<I16sIIQQQIiIHHII", 0x4C,
@@ -292,15 +292,13 @@ def maak_snelkoppeling():
         return None
 
 
-STANDAARD_AGENDAS = """trainer;agenda
-Arjan;Pietersma, F.S.
-Frank;Pietersma, F.S.
-Anoeska;Pietersma, F.S.
-"""
+# Leeg op purpose: zonder trainers in dit bestand komt geen enkele regel als 'klaar'.
+# Vul je eigen trainers en agenda's één keer in via de map invoer/agendas.csv.
+STANDAARD_AGENDAS = "trainer;agenda\n"
 
 
 def zorg_voor_mappen():
-    """Maakt de mappen en, als die er nog niet is, het agendabestand (alle trainers naar één agenda)."""
+    """Maakt de mappen en, als die er nog niet is, een leeg agendabestand om in te vullen."""
     INVOER.mkdir(exist_ok=True)
     UIT.mkdir(exist_ok=True)
     agendas = INVOER / "agendas.csv"
