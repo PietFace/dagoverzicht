@@ -109,6 +109,49 @@ class MeerdereExportsTests(unittest.TestCase):
             self.assertEqual(dagweb._export_bestanden(m), ["dag1.xlsx", "dag2.csv"])
 
 
+class UploadTests(unittest.TestCase):
+    def test_export_wordt_opgeslagen(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d)
+            r = dagweb._sla_export_op(m, "dag 17-12.xlsx", b"inhoud")
+            self.assertTrue(r["ok"])
+            self.assertEqual((m / "dag 17-12.xlsx").read_bytes(), b"inhoud")
+
+    def test_pad_in_naam_wordt_weggehaald(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d) / "invoer"
+            dagweb._sla_export_op(m, "../../kwaad.csv", b"x")
+            self.assertTrue((m / "kwaad.csv").exists())
+            self.assertFalse((Path(d) / "kwaad.csv").exists())
+
+    def test_verkeerd_type_geweigerd(self):
+        with tempfile.TemporaryDirectory() as d:
+            r = dagweb._sla_export_op(Path(d), "script.exe", b"x")
+            self.assertFalse(r["ok"])
+
+    def test_koppeling_en_agendas_niet_overschreven(self):
+        with tempfile.TemporaryDirectory() as d:
+            for naam in ["koppeling.csv", "Agendas.csv"]:
+                self.assertFalse(dagweb._sla_export_op(Path(d), naam, b"x")["ok"])
+
+    def test_upload_via_server(self):
+        with tempfile.TemporaryDirectory() as d:
+            inv = Path(d) / "invoer"
+            server, token, _ = dagweb.maak_server(inv, Path(d) / "dagen", token="upl")
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                c = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=10)
+                c.request("POST", "/api/upload", body=b"a;b\n1;2\n",
+                          headers={"X-Token": "upl", "X-Naam": "dag1.csv"})
+                antwoord = json.loads(c.getresponse().read().decode("utf-8"))
+                c.close()
+                self.assertTrue(antwoord["ok"])
+                self.assertEqual((inv / "dag1.csv").read_bytes(), b"a;b\n1;2\n")
+            finally:
+                server.shutdown()
+                server.server_close()
+
+
 class KeuzelijstTests(unittest.TestCase):
     def test_lege_export_toont_kop_zonder_bestand(self):
         opties = dagweb._opties([], None)

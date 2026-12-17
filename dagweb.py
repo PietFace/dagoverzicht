@@ -13,6 +13,7 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.parse
 import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -80,6 +81,8 @@ button.primair:hover{background:var(--accent)}
   <div class="hint">Zet je bestanden in de map <b>invoer</b> naast het programma. Daarna verschijnen ze hier.</div>
   <div class="knoppen">
     <button class="primair" onclick="maak()">Maak overzicht</button>
+    <button onclick="document.getElementById('kiezer').click()">Exports toevoegen</button>
+    <input type="file" id="kiezer" multiple accept=".xlsx,.xlsm,.csv" style="display:none" onchange="uploadKiezer(this)">
     <button onclick="openMap()">Open uitvoermap</button>
     <button onclick="zoekUpdate()">Controleer op update</button>
     <button id="installeer" onclick="installeer()" style="display:none">Installeer update</button>
@@ -109,6 +112,21 @@ function maak(){
     .then(r => zet(uit, r.tekst, r.gelukt ? "ok" : "fout"));
 }
 function openMap(){ post("/api/open-map", {}); }
+async function uploadKiezer(invoer){
+  const bestanden = Array.from(invoer.files);
+  invoer.value = "";
+  if (!bestanden.length) return;
+  const s = document.getElementById("updatestatus");
+  let ok = 0, fouten = [];
+  for (const f of bestanden) {
+    s.textContent = "Bezig met toevoegen: " + f.name + " (" + (ok + fouten.length + 1) + " van " + bestanden.length + ")";
+    const r = await fetch("/api/upload", {method:"POST", headers:{"X-Token":T,"X-Naam":encodeURIComponent(f.name)}, body:f});
+    const antwoord = await r.json();
+    if (antwoord.ok) ok++; else fouten.push(f.name + ": " + antwoord.fout);
+  }
+  s.textContent = ok + " van " + bestanden.length + " toegevoegd." + (fouten.length ? " Niet toegevoegd: " + fouten.join("; ") : "");
+  setTimeout(() => location.reload(), 1200);
+}
 function zoekUpdate(){
   const s = document.getElementById("updatestatus");
   s.textContent = "Bezig met controleren...";
@@ -146,6 +164,26 @@ VASTE_BESTANDEN = {"koppeling.csv", "agendas.csv"}
 def _export_bestanden(map_):
     """Alle exports in de map: xlsx en csv, behalve de koppeling en de agendas."""
     return [n for n in _bestanden(map_, {".xlsx", ".xlsm", ".csv"}) if n not in VASTE_BESTANDEN]
+
+
+MAX_UPLOAD = 50 * 1024 * 1024
+TOEGESTANE_UPLOAD = {".xlsx", ".xlsm", ".csv"}
+
+
+def _sla_export_op(map_, naam, inhoud):
+    """Slaat een geüploade export op in de map invoer. Geeft {'ok': ...} of {'fout': ...}."""
+    naam = Path(naam.replace("\\", "/")).name  # alleen de bestandsnaam, nooit een pad
+    if not naam or naam.startswith("."):
+        return {"ok": False, "fout": "ongeldige bestandsnaam"}
+    if Path(naam).suffix.lower() not in TOEGESTANE_UPLOAD:
+        return {"ok": False, "fout": "alleen .xlsx, .xlsm of .csv"}
+    if naam.lower() in {v.lower() for v in VASTE_BESTANDEN}:
+        return {"ok": False, "fout": "koppeling en agendas worden niet vervangen door een export"}
+    if len(inhoud) > MAX_UPLOAD:
+        return {"ok": False, "fout": "bestand is groter dan 50 MB"}
+    map_.mkdir(exist_ok=True)
+    (map_ / naam).write_bytes(inhoud)
+    return {"ok": True, "naam": naam}
 
 
 def _opties(namen, gekozen=None, kop="— kies een bestand uit de map invoer —"):
@@ -200,8 +238,11 @@ def maak_handler(invoer, uit, token, laatste_ping):
             if not self._geldig():
                 return self._json(403, {"tekst": "Geen toegang."})
             lengte = int(self.headers.get("Content-Length") or 0)
-            body = json.loads(self.rfile.read(lengte) or b"{}")
             pad = self.path.split("?")[0]
+            if pad == "/api/upload":
+                ruwe = self.rfile.read(lengte)
+                return self._json(200, _sla_export_op(invoer, urllib.parse.unquote(self.headers.get("X-Naam", "")), ruwe))
+            body = json.loads(self.rfile.read(lengte) or b"{}")
             if pad == "/api/ping":
                 laatste_ping["t"] = time.time()
                 return self._json(200, {"ok": True})
