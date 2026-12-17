@@ -43,8 +43,8 @@ pre{background:#f5f5f5;padding:12px;border-radius:4px;min-height:220px;white-spa
 </style></head><body>
 <h1>Dagoverzicht Trainin / Intramed <small style="color:#888">versie {{VERSIE}}</small></h1>
 <label>Trainin-export</label><select id="lijst">{{EXPORTS}}</select>
-<label>koppeling.csv</label><select id="koppeling">{{CSVS}}</select>
-<label>agendas.csv</label><select id="agendas">{{CSVS}}</select>
+<label>koppeling.csv</label><select id="koppeling">{{KOPPELING}}</select>
+<label>agendas.csv</label><select id="agendas">{{AGENDAS}}</select>
 <label>Datum (JJJJ-MM-DD)</label><input id="datum" value="{{VANDAAG}}">
 <label>Formaat export</label><select id="formaat"><option value="sessie">sessie-overzicht</option><option value="declaratie">declaratie (oud tabblad)</option></select>
 <div class="hint">Zet je bestanden in de map 'invoer' naast het programma. Daarna is het hier zichtbaar.</div>
@@ -63,6 +63,9 @@ async function post(pad, body){
   return r.json();
 }
 function maak(){
+  for (const id of ["lijst","koppeling","agendas"]) {
+    if (!v(id)) { uit.textContent = "Kies eerst een bestand bij " + (id === "lijst" ? "Trainin-export" : id + ".csv") + " (zet het bestand in de map invoer)."; return; }
+  }
   uit.textContent = "Bezig...";
   post("/api/draai", {lijst:v("lijst"), koppeling:v("koppeling"), agendas:v("agendas"), datum:v("datum"), formaat:v("formaat")})
     .then(r => uit.textContent = r.tekst);
@@ -99,9 +102,13 @@ def _bestanden(map_, suffixen):
     return sorted(p.name for p in map_.iterdir() if p.is_file() and p.suffix.lower() in suffixen)
 
 
-def _opties(namen):
-    return "".join(f'<option value="{html.escape(n)}">{html.escape(n)}</option>' for n in namen) or \
-        '<option value="">(map invoer is leeg)</option>'
+def _opties(namen, gekozen=None, kop="— kies een bestand uit de map invoer —"):
+    """Keuzelijst met een kop. 'gekozen' wordt vooraf geselecteerd als het bestand bestaat."""
+    delen = [f'<option value="">{html.escape(kop)}</option>']
+    for n in namen:
+        sel = " selected" if n == gekozen else ""
+        delen.append(f'<option value="{html.escape(n)}"{sel}>{html.escape(n)}</option>')
+    return "".join(delen)
 
 
 def maak_handler(invoer, uit, token, laatste_ping):
@@ -131,8 +138,10 @@ def maak_handler(invoer, uit, token, laatste_ping):
                 return self._stuur(403, "Geen toegang.")
             if deel.path != "/":
                 return self._stuur(404, "Niet gevonden.")
+            csvs = _bestanden(invoer, {".csv"})
             pagina = (PAGINA.replace("{{EXPORTS}}", _opties(_bestanden(invoer, {".xlsx", ".xlsm", ".csv"})))
-                            .replace("{{CSVS}}", _opties(_bestanden(invoer, {".csv"})))
+                            .replace("{{KOPPELING}}", _opties(csvs, "koppeling.csv"))
+                            .replace("{{AGENDAS}}", _opties(csvs, "agendas.csv"))
                             .replace("{{VANDAAG}}", date.today().isoformat())
                             .replace("{{TOKEN}}", token)
                             .replace("{{VERSIE}}", update.lees_versie(HIER)))

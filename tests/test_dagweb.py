@@ -100,6 +100,18 @@ class StandaardAgendaTests(unittest.TestCase):
             self.assertIn("X;Y", (dagweb.INVOER / "agendas.csv").read_text(encoding="utf-8"))
 
 
+class KeuzelijstTests(unittest.TestCase):
+    def test_lege_export_toont_kop_zonder_bestand(self):
+        opties = dagweb._opties([], None)
+        self.assertIn("kies een bestand", opties)
+        self.assertNotIn("agendas.csv", opties)
+
+    def test_agendas_is_vooraf_gekozen(self):
+        opties = dagweb._opties(["agendas.csv", "koppeling.csv"], "agendas.csv")
+        self.assertIn('value="agendas.csv" selected', opties)
+        self.assertNotIn('value="koppeling.csv" selected', opties)
+
+
 class SnelkoppelingTests(unittest.TestCase):
     def test_lnk_heeft_juiste_kop_en_naam(self):
         data = dagweb._lnk_bytes(r"C:\\Python\\pythonw.exe", '"C:\\x\\start.pyw"', r"C:\\x", r"C:\\Python\\pythonw.exe", "Dagoverzicht")
