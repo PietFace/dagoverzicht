@@ -42,6 +42,14 @@ class DagTests(unittest.TestCase):
         self.assertEqual(e["status"], "klaar")
         self.assertEqual(e["patient_nr"], "")
 
+    def test_twee_trainers_in_een_les_zelfde_code(self):
+        # Zelfde les, twee trainers: de code hoort bij de les, niet bij de trainer
+        rijen = [regel("A", "2026-12-16", "09:00", "Rug", "Frank"),
+                 regel("B", "2026-12-16", "09:00", "Rug", "Arjan"),
+                 regel("C", "2026-12-16", "09:00", "Rug", "Frank")]
+        werklijst, _ = werklijst_voor_dag(rijen, {"A": "1", "B": "2", "C": "3"}, self.agendas, "2026-12-16")
+        self.assertEqual({w["code"] for w in werklijst}, {"1317"})
+
     def test_verslag_begint_leeg(self):
         werklijst, _ = werklijst_voor_dag(self.rijen, self.koppeling, self.agendas, "2026-12-16")
         with tempfile.TemporaryDirectory() as d:

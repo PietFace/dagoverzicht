@@ -93,28 +93,29 @@ def lees_csv_dict(pad, sleutel, waarde):
 def bouw_werklijst(rijen, koppeling, agendas, aantallen=None):
     """Geeft (werklijst, regels zonder product) terug.
 
-    aantallen: optioneel dict (datum, tijd, les, trainer) -> aantal voor de code; standaard het aantal regels.
+    aantallen: optioneel dict (datum, tijd, les) -> aantal voor de code; standaard het aantal regels.
+    De code hoort bij de les, niet bij de trainer.
     """
     zonder_product = [r for r in rijen if r["product"] == GEEN_PRODUCT]
     met_product = [r for r in rijen if r["product"] != GEEN_PRODUCT]
 
     sessies = defaultdict(list)
     for r in met_product:
-        sessies[(r["datum"], r["tijd"], r["les"], r["trainer"])].append(r)
+        sessies[(r["datum"], r["tijd"], r["les"])].append(r)
 
     werklijst = []
-    for (datum, tijd, les, trainer), leden in sessies.items():
-        aantal = (aantallen or {}).get((datum, tijd, les, trainer), len(leden))
+    for (datum, tijd, les), leden in sessies.items():
+        aantal = (aantallen or {}).get((datum, tijd, les), len(leden))
         code = code_voor(aantal)
-        agenda = agendas.get(trainer, "")
         for r in leden:
             nr = koppeling.get(r["naam"], "")
+            agenda = agendas.get(r["trainer"], "")
             if not agenda:
                 status = "ontbreekt agenda voor trainer"
             else:
                 status = "klaar"
             werklijst.append({
-                "agenda": agenda or f"ONBEKEND ({trainer})",
+                "agenda": agenda or f"ONBEKEND ({r['trainer']})",
                 "datum": datum, "tijd": tijd, "les": les,
                 "patient_nr": nr, "naam": r["naam"], "product": r["product"],
                 "code": code, "aantal_in_les": aantal,

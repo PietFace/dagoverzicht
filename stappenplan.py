@@ -1,6 +1,6 @@
 """Stappenplan per les-reeks: wat plak je in één keer, wat haal je weg, wat voeg je los toe.
 
-Reeks = zelfde les, zelfde tijd, zelfde trainer, over meerdere datums.
+Reeks = zelfde les en zelfde tijd, over meerdere datums (de trainer hoort niet bij de reeks).
 Per datum:
   blok        vaste kern die op die dag aanwezig is: in één keer plakken
   verwijderen vaste kern die die dag NIET aanwezig is: uit de agenda halen
@@ -17,12 +17,12 @@ KANDIDAAT = 0.5   # vanaf dit aandeel is iemand die niet vast is een kandidaat v
 def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
     """rijen: declarabele regels met naam, datum, tijd, les, trainer.
     Geeft een lijst van dicts met datum, tijd, les, trainer, actie, naam, patient_nr, opmerking."""
-    reeksen = defaultdict(lambda: defaultdict(set))  # (les, tijd, trainer) -> datum -> namen
+    reeksen = defaultdict(lambda: defaultdict(set))  # (les, tijd) -> datum -> namen
     for r in rijen:
-        reeksen[(r["les"], r["tijd"], r["trainer"])][r["datum"]].add(r["naam"])
+        reeksen[(r["les"], r["tijd"])][r["datum"]].add(r["naam"])
 
     stappen = []
-    for (les, tijd, trainer), per_datum in reeksen.items():
+    for (les, tijd), per_datum in reeksen.items():
         n = len(per_datum)
         teller = defaultdict(int)
         for namen in per_datum.values():
@@ -32,7 +32,7 @@ def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
 
         def stap(datum, actie, naam, opmerking=""):
             stappen.append({
-                "datum": datum, "tijd": tijd, "les": les, "trainer": trainer, "actie": actie,
+                "datum": datum, "tijd": tijd, "les": les, "trainer": "", "actie": actie,
                 "naam": naam, "patient_nr": koppeling.get(naam, ""), "opmerking": opmerking,
             })
 

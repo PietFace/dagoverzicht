@@ -34,7 +34,7 @@ def _starttijd(waarde):
 def lees_sessie_export(pad):
     """Geeft (declarabele rijen, aantallen per les, aantal overgeslagen regels).
 
-    aantallen: (datum, tijd, les, trainer) -> aantal aanwezigen, ongeacht abonnement of indicatie.
+    aantallen: (datum, tijd, les) -> aantal aanwezigen, ongeacht abonnement of indicatie.
     Declarabel: aanwezig én Klantgroep = Indicatie.
     """
     declarabel, aantallen, overgeslagen = [], {}, 0
@@ -47,7 +47,7 @@ def lees_sessie_export(pad):
         start = _starttijd(r["Sessie starttijd"])
         les = (r.get("Sessie") or "").strip()
         trainer = (r.get("Trainer") or "").strip()
-        sleutel = (start.date().isoformat(), start.strftime("%H:%M"), les, trainer)
+        sleutel = (start.date().isoformat(), start.strftime("%H:%M"), les)
         aantallen[sleutel] = aantallen.get(sleutel, 0) + 1
         if (r.get("Klantgroep") or "").strip() != "Indicatie":
             continue
