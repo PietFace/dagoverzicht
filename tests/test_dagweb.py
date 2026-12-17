@@ -100,5 +100,13 @@ class StandaardAgendaTests(unittest.TestCase):
             self.assertIn("X;Y", (dagweb.INVOER / "agendas.csv").read_text(encoding="utf-8"))
 
 
+class SnelkoppelingTests(unittest.TestCase):
+    def test_lnk_heeft_juiste_kop_en_naam(self):
+        data = dagweb._lnk_bytes(r"C:\\Python\\pythonw.exe", '"C:\\x\\start.pyw"', r"C:\\x", r"C:\\Python\\pythonw.exe", "Dagoverzicht")
+        self.assertEqual(data[:4], b"L\x00\x00\x00")
+        self.assertIn("Dagoverzicht".encode("utf-16-le"), data)
+        self.assertGreater(len(data), 76)
+
+
 if __name__ == "__main__":
     unittest.main()

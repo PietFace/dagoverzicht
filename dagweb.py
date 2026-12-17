@@ -150,27 +150,81 @@ def maak_server(invoer, uit, token=None):
 
 
 def _zoek_edge():
-    for pad in EDGE:
+    kandidaten = list(EDGE)
+    lokaal = os.environ.get("LOCALAPPDATA")
+    if lokaal:
+        kandidaten.append(os.path.join(lokaal, "Microsoft", "Edge", "Application", "msedge.exe"))
+    for pad in kandidaten:
         if os.path.exists(pad):
             return pad
     return None
 
 
+def open_venster(url):
+    """Opent het dagoverzicht in een Edge-appvenster met een eigen profiel (raakt je gewone Edge niet)."""
+    edge = _zoek_edge()
+    if edge:
+        subprocess.Popen([edge, f"--app={url}", "--user-data-dir=" + str(HIER / "edge-profiel"),
+                          "--window-size=1100,800", "--no-first-run", "--no-default-browser-check",
+                          "--disable-features=Translate,msEdgeSidebarV2"])
+    else:
+        webbrowser.open(url)
+
+
+def _lnk_bytes(doel, argumenten, werkmap, icoon, naam):
+    """Schrijft een Windows-snelkoppeling (.lnk) zonder PowerShell of COM.
+    (Overgenomen uit de Rozengracht-inbox: PowerShell mag onder Smart App Control vaak geen COM maken.)"""
+    import struct
+    flags = 0x02 | 0x04 | 0x10 | 0x20 | 0x40 | 0x80  # LinkInfo, Name, WorkingDir, Arguments, IconLocation, Unicode
+    kop = struct.pack("<I16sIIQQQIiIHHII", 0x4C,
+                      bytes.fromhex("0114020000000000c000000000000046"),
+                      flags, 0x20, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0)
+    assert len(kop) == 76
+    basis = doel.encode("mbcs" if os.name == "nt" else "latin-1", "replace") + b"\0"
+    basis_u = doel.encode("utf-16-le") + b"\0\0"
+    volume = struct.pack("<IIII", 16, 3, 0, 16) + b"\0"
+    kop_li = 0x24
+    vol_off = kop_li
+    base_off = vol_off + len(volume)
+    suffix_off = base_off + len(basis)
+    base_u_off = suffix_off + 1
+    suffix_u_off = base_u_off + len(basis_u)
+    totaal = suffix_u_off + 2
+    linkinfo = struct.pack("<IIIIIIIII", totaal, kop_li, 1, vol_off, base_off, 0, suffix_off,
+                           base_u_off, suffix_u_off) + volume + basis + b"\0" + basis_u + b"\0\0"
+
+    def tekst(t):
+        return struct.pack("<H", len(t)) + t.encode("utf-16-le")
+    return kop + linkinfo + tekst(naam) + tekst(werkmap) + tekst(argumenten) + tekst(icoon) + b"\0\0\0\0"
+
+
+def bureaublad():
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER,
+                            r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders") as k:
+            return os.path.expandvars(winreg.QueryValueEx(k, "Desktop")[0])
+    except Exception:
+        return str(Path.home() / "Desktop")
+
+
 def maak_snelkoppeling():
-    """Zet een snelkoppeling op het bureaublad (alleen Windows; wordt één keer gemaakt)."""
+    """Snelkoppeling op het bureaublad (alleen Windows). Wordt één keer gemaakt."""
     if os.name != "nt":
-        return
-    bureaublad = Path(os.environ.get("USERPROFILE", str(Path.home()))) / "Desktop"
-    lnk = bureaublad / "Dagoverzicht.lnk"
-    if lnk.exists() or not bureaublad.is_dir():
-        return
-    pythonw = Path(sys.executable).with_name("pythonw.exe")
-    doel = str(pythonw if pythonw.exists() else sys.executable)
+        return None
+    exe = sys.executable
+    if exe.lower().endswith("python.exe") and os.path.exists(exe[:-10] + "pythonw.exe"):
+        exe = exe[:-10] + "pythonw.exe"
     script = str(HIER / "start_dagoverzicht.pyw")
-    ps = (f"$s=(New-Object -ComObject WScript.Shell).CreateShortcut('{lnk}');"
-          f"$s.TargetPath='{doel}';$s.Arguments='\"{script}\"';"
-          f"$s.WorkingDirectory='{HIER}';$s.Save()")
-    subprocess.run(["powershell", "-NoProfile", "-Command", ps], check=False)
+    pad = os.path.join(bureaublad(), "Dagoverzicht.lnk")
+    if os.path.exists(pad):
+        return pad
+    try:
+        with open(pad, "wb") as f:
+            f.write(_lnk_bytes(exe, f'"{script}"', str(HIER), exe, "Dagoverzicht"))
+        return pad
+    except OSError:
+        return None
 
 
 STANDAARD_AGENDAS = """trainer;agenda
@@ -200,11 +254,7 @@ def start():
         server.shutdown()
 
     threading.Thread(target=bewaak, daemon=True).start()
-    maak_snelkoppeling()
-    edge = _zoek_edge()
-    if edge:
-        subprocess.Popen([edge, f"--app={url}"])
-    else:
-        webbrowser.open(url)
+    threading.Thread(target=maak_snelkoppeling, daemon=True).start()
+    open_venster(url)
     server.serve_forever()
     server.server_close()
