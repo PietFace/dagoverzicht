@@ -59,7 +59,7 @@ class WerklijstTests(unittest.TestCase):
         self.assertEqual(werk[0]["patient_nr"], "")
 
     def test_onbekende_trainer_krijgt_geen_agenda(self):
-        rijen = [regel("Anna A", trainer="Anoeska")]
+        rijen = [regel("Anna A", trainer="Trainer X")]
         werk, _ = declaratie.bouw_werklijst(rijen, self.koppeling, self.agendas)
         self.assertEqual(werk[0]["status"], "ontbreekt agenda voor trainer")
         self.assertTrue(werk[0]["agenda"].startswith("ONBEKEND"))
