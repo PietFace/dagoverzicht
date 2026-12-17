@@ -14,7 +14,7 @@ import argparse
 import sys
 from pathlib import Path
 
-from sessie import lees_sessie_export
+from sessie import combineer_sessie, lees_sessie_sets
 from stappenplan import stappenplan
 from declaratie import (
     WERKLIJST_KOLOMMEN,
@@ -83,7 +83,7 @@ def schrijf_verslag(pad, werklijst, ingevoerd=None):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--lijst", required=True, help="Trainin-export (.xlsx)")
+    parser.add_argument("--lijst", required=True, nargs="+", help="één of meer Trainin-exports (.xlsx of .csv)")
     parser.add_argument("--koppeling", required=True, help="csv: naam;patient_nr")
     parser.add_argument("--agendas", required=True, help="csv: trainer;agenda")
     parser.add_argument("--datum", required=True, help="dag in formaat YYYY-MM-DD")
@@ -97,10 +97,18 @@ def main(argv=None):
 
     aantallen = None
     if args.formaat == "sessie":
-        rijen, aantallen, overgeslagen = lees_sessie_export(args.lijst)
-        print(f"Sessie-export: {overgeslagen} regels niet aanwezig, niet geteld.")
+        resultaten = []
+        for pad in args.lijst:
+            resultaat = lees_sessie_sets(pad)
+            print(f"Gelezen: {Path(pad).name}: {len(resultaat[0])} declarabele regels")
+            resultaten.append(resultaat)
+        rijen, aantallen, overgeslagen = combineer_sessie(resultaten)
+        print(f"Samengevoegd: {len(rijen)} declarabele regels; {overgeslagen} niet-aanwezige regels overgeslagen.")
     else:
-        rijen = lees_declaratielijst(args.lijst)
+        rijen = []
+        for pad in args.lijst:
+            rijen.extend(lees_declaratielijst(pad))
+        rijen = list({(r["naam"], r["datum"], r["tijd"], r["les"], r["trainer"]): r for r in rijen}.values())
     koppeling = lees_csv_dict(args.koppeling, "naam", "patient_nr")
     agendas = lees_csv_dict(args.agendas, "trainer", "agenda")
 

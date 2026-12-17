@@ -31,13 +31,13 @@ def _starttijd(waarde):
     return datetime.fromisoformat(str(waarde).strip())
 
 
-def lees_sessie_export(pad):
-    """Geeft (declarabele rijen, aantallen per les, aantal overgeslagen regels).
+def lees_sessie_sets(pad):
+    """Leest één export. Geeft (declarabele rijen, sets per les met aanwezige namen, overgeslagen).
 
-    aantallen: (datum, tijd, les) -> aantal aanwezigen, ongeacht abonnement of indicatie.
+    sets: (datum, tijd, les) -> set van namen van alle aanwezigen (abonnement én indicatie).
     Declarabel: aanwezig én Klantgroep = Indicatie.
     """
-    declarabel, aantallen, overgeslagen = [], {}, 0
+    declarabel, sets, overgeslagen = [], {}, 0
     for r in _lees_rijen(pad):
         if not r.get("Voornaam") and not r.get("Achternaam"):
             continue
@@ -47,14 +47,37 @@ def lees_sessie_export(pad):
         start = _starttijd(r["Sessie starttijd"])
         les = (r.get("Sessie") or "").strip()
         trainer = (r.get("Trainer") or "").strip()
+        naam = f"{r['Voornaam'].strip()} {r['Achternaam'].strip()}".strip()
         sleutel = (start.date().isoformat(), start.strftime("%H:%M"), les)
-        aantallen[sleutel] = aantallen.get(sleutel, 0) + 1
+        sets.setdefault(sleutel, set()).add(naam)
         if (r.get("Klantgroep") or "").strip() != "Indicatie":
             continue
         declarabel.append({
-            "naam": f"{r['Voornaam'].strip()} {r['Achternaam'].strip()}".strip(),
-            "product": SESSIE_PRODUCT,
+            "naam": naam, "product": SESSIE_PRODUCT,
             "datum": sleutel[0], "tijd": sleutel[1], "les": les, "trainer": trainer,
             "opmerking": "",
         })
-    return declarabel, aantallen, overgeslagen
+    return declarabel, sets, overgeslagen
+
+
+def combineer_sessie(resultaten):
+    """Voegt exports samen. Dezelfde regel uit meerdere bestanden telt één keer.
+
+    Geeft (declarabele rijen, aantallen per les, overgeslagen).
+    """
+    uniek = {}
+    sets = {}
+    overgeslagen = 0
+    for declarabel, per_les, over in resultaten:
+        overgeslagen += over
+        for r in declarabel:
+            sleutel = (r["naam"], r["datum"], r["tijd"], r["les"], r["trainer"])
+            uniek.setdefault(sleutel, r)
+        for les, namen in per_les.items():
+            sets.setdefault(les, set()).update(namen)
+    return list(uniek.values()), {les: len(n) for les, n in sets.items()}, overgeslagen
+
+
+def lees_sessie_export(pad):
+    """Geeft (declarabele rijen, aantallen per les, aantal overgeslagen regels) voor één bestand."""
+    return combineer_sessie([lees_sessie_sets(pad)])

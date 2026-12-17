@@ -48,6 +48,9 @@ main{max-width:980px;margin:22px auto;padding:0 20px;display:grid;gap:18px}
 select,input{width:100%;padding:9px 10px;border:1px solid #cfd8dc;border-radius:8px;font-size:14px;background:#fff;color:var(--tekst)}
 select:focus,input:focus{outline:2px solid var(--accent);border-color:transparent}
 .hint{color:var(--grijs);font-size:12px;margin-top:12px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
+.chip{background:#e6f1f4;color:var(--donker);border-radius:999px;padding:5px 11px;font-size:13px}
+.leeg{color:var(--grijs);font-size:13px}
 .knoppen{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
 button{padding:9px 16px;border-radius:8px;border:1px solid #cfd8dc;background:#fff;color:var(--tekst);font-size:14px;cursor:pointer}
 button:hover{border-color:var(--accent)}
@@ -67,7 +70,7 @@ button.primair:hover{background:var(--accent)}
 <section class="kaart">
   <h2>Bestanden en datum</h2>
   <div class="rooster">
-    <div class="veld"><label for="lijst">Trainin-export</label><select id="lijst">{{EXPORTS}}</select></div>
+    <div class="veld"><label>Trainin-exports in map invoer</label><div class="chips">{{EXPORTLIJST}}</div></div>
     <div class="veld"><label for="formaat">Formaat export</label>
       <select id="formaat"><option value="sessie">sessie-overzicht</option><option value="declaratie">declaratie (oud tabblad)</option></select></div>
     <div class="veld"><label for="koppeling">koppeling.csv</label><select id="koppeling">{{KOPPELING}}</select></div>
@@ -98,11 +101,11 @@ async function post(pad, body){
 }
 function zet(el, tekst, soort){ el.textContent = tekst; el.className = soort || ""; }
 function maak(){
-  for (const id of ["lijst","koppeling","agendas"]) {
-    if (!v(id)) { zet(uit, "Kies eerst een bestand bij " + (id === "lijst" ? "Trainin-export" : id + ".csv") + " (zet het bestand in de map invoer).", "fout"); return; }
+  for (const id of ["koppeling","agendas"]) {
+    if (!v(id)) { zet(uit, "Kies eerst een bestand bij " + id + ".csv (zet het bestand in de map invoer).", "fout"); return; }
   }
   zet(uit, "Bezig...");
-  post("/api/draai", {lijst:v("lijst"), koppeling:v("koppeling"), agendas:v("agendas"), datum:v("datum"), formaat:v("formaat")})
+  post("/api/draai", {koppeling:v("koppeling"), agendas:v("agendas"), datum:v("datum"), formaat:v("formaat")})
     .then(r => zet(uit, r.tekst, r.gelukt ? "ok" : "fout"));
 }
 function openMap(){ post("/api/open-map", {}); }
@@ -135,6 +138,14 @@ def _bestanden(map_, suffixen):
     if not map_.is_dir():
         return []
     return sorted(p.name for p in map_.iterdir() if p.is_file() and p.suffix.lower() in suffixen)
+
+
+VASTE_BESTANDEN = {"koppeling.csv", "agendas.csv"}
+
+
+def _export_bestanden(map_):
+    """Alle exports in de map: xlsx en csv, behalve de koppeling en de agendas."""
+    return [n for n in _bestanden(map_, {".xlsx", ".xlsm", ".csv"}) if n not in VASTE_BESTANDEN]
 
 
 def _opties(namen, gekozen=None, kop="— kies een bestand uit de map invoer —"):
@@ -174,7 +185,10 @@ def maak_handler(invoer, uit, token, laatste_ping):
             if deel.path != "/":
                 return self._stuur(404, "Niet gevonden.")
             csvs = _bestanden(invoer, {".csv"})
-            pagina = (PAGINA.replace("{{EXPORTS}}", _opties(_bestanden(invoer, {".xlsx", ".xlsm", ".csv"})))
+            exports = _export_bestanden(invoer)
+            lijst_tekst = ("".join(f'<span class="chip">{html.escape(n)}</span>' for n in exports)
+                           or '<span class="leeg">Nog geen exports in de map invoer</span>')
+            pagina = (PAGINA.replace("{{EXPORTLIJST}}", lijst_tekst)
                             .replace("{{KOPPELING}}", _opties(csvs, "koppeling.csv"))
                             .replace("{{AGENDAS}}", _opties(csvs, "agendas.csv"))
                             .replace("{{VANDAAG}}", date.today().isoformat())
@@ -220,13 +234,14 @@ def maak_handler(invoer, uit, token, laatste_ping):
                     threading.Thread(target=_herstart, daemon=True).start()
                 return self._json(200, resultaat)
             if pad == "/api/draai":
-                exports = _bestanden(invoer, {".xlsx", ".xlsm", ".csv"})
+                exports = _export_bestanden(invoer)
                 csvs = _bestanden(invoer, {".csv"})
-                if body.get("lijst") not in exports or body.get("koppeling") not in csvs \
-                        or body.get("agendas") not in csvs:
-                    return self._json(400, {"tekst": "Kies een bestand uit de lijst (map 'invoer')."})
+                if not exports:
+                    return self._json(400, {"tekst": "Er staan nog geen exports in de map invoer.", "gelukt": False})
+                if body.get("koppeling") not in csvs or body.get("agendas") not in csvs:
+                    return self._json(400, {"tekst": "Kies een bestand uit de lijst (map 'invoer').", "gelukt": False})
                 gelukt, tekst = gui.draai(
-                    str(invoer / body["lijst"]), str(invoer / body["koppeling"]),
+                    [str(invoer / n) for n in exports], str(invoer / body["koppeling"]),
                     str(invoer / body["agendas"]), body.get("datum", ""),
                     body.get("formaat", "sessie"), str(uit))
                 return self._json(200, {"gelukt": gelukt, "tekst": tekst})

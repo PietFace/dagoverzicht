@@ -23,13 +23,16 @@ def draai(lijst, koppeling, agendas, datum, formaat, uit):
     """Voert het dagoverzicht uit. Geeft (gelukt, tekst voor in het venster)."""
     if not DATUM_PATROON.match(datum or ""):
         return False, "De datum moet in de vorm JJJJ-MM-DD staan, bijvoorbeeld 2026-12-17."
-    for naam, pad in (("Trainin-export", lijst), ("koppeling.csv", koppeling), ("agendas.csv", agendas)):
+    lijsten = [lijst] if isinstance(lijst, str) else list(lijst)
+    controle = [("Trainin-export", pad) for pad in lijsten] + [("koppeling.csv", koppeling), ("agendas.csv", agendas)]
+    for naam, pad in controle:
         if not pad or not Path(pad).is_file():
             return False, (f"Kies een bestand bij '{naam}'.\n"
                            f"Dit veld is nu leeg of wijst niet naar een bestand: {pad or '(leeg)'}")
     if not uit:
         return False, "Kies een uitvoermap."
-    argv = ["--lijst", lijst, "--koppeling", koppeling, "--agendas", agendas,
+    lijsten = [lijst] if isinstance(lijst, str) else list(lijst)
+    argv = ["--lijst", *lijsten, "--koppeling", koppeling, "--agendas", agendas,
             "--datum", datum, "--uit", uit, "--formaat", formaat]
     buf = io.StringIO()
     try:

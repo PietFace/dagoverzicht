@@ -43,3 +43,18 @@ class SessieTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SamenvoegenTests(unittest.TestCase):
+    def test_zelfde_regel_in_twee_bestanden_telt_een_keer(self):
+        from sessie import combineer_sessie, lees_sessie_sets
+        d = tempfile.TemporaryDirectory()
+        base = Path(d.name)
+        regel = ("2026-12-17 09:00:00\t2026-12-17 10:00:00\tAnna\tTest\tRug\tFrank\t1\tIndicatie\n")
+        (base / "a.csv").write_text(KOP + regel, encoding="utf-8")
+        (base / "b.csv").write_text(KOP + regel + regel.replace("Anna", "Ben"), encoding="utf-8")
+        with d:
+            res = combineer_sessie([lees_sessie_sets(base / "a.csv"), lees_sessie_sets(base / "b.csv")])
+        rijen, aantallen, _ = res
+        self.assertEqual(sorted(r["naam"] for r in rijen), ["Anna Test", "Ben Test"])
+        self.assertEqual(list(aantallen.values()), [2])

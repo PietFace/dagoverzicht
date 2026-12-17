@@ -57,7 +57,7 @@ class WebTests(unittest.TestCase):
 
     def test_draai_werkt(self):
         status, data = self.vraag("POST", "/api/draai", {
-            "lijst": "sessies.xlsx", "koppeling": "koppeling.csv", "agendas": "agendas.csv",
+            "koppeling": "koppeling.csv", "agendas": "agendas.csv",
             "datum": "2026-12-17", "formaat": "sessie"}, token="testtoken")
         self.assertEqual(status, 200)
         antwoord = json.loads(data)
@@ -66,7 +66,7 @@ class WebTests(unittest.TestCase):
 
     def test_bestand_buiten_lijst_geweigerd(self):
         status, data = self.vraag("POST", "/api/draai", {
-            "lijst": "../geheim.xlsx", "koppeling": "koppeling.csv", "agendas": "agendas.csv",
+            "koppeling": "../geheim.csv", "agendas": "agendas.csv",
             "datum": "2026-12-17", "formaat": "sessie"}, token="testtoken")
         self.assertEqual(status, 400)
 
@@ -98,6 +98,15 @@ class StandaardAgendaTests(unittest.TestCase):
             (dagweb.INVOER / "agendas.csv").write_text("trainer;agenda\nX;Y\n", encoding="utf-8")
             dagweb.zorg_voor_mappen()
             self.assertIn("X;Y", (dagweb.INVOER / "agendas.csv").read_text(encoding="utf-8"))
+
+
+class MeerdereExportsTests(unittest.TestCase):
+    def test_koppeling_en_agendas_zijn_geen_export(self):
+        with tempfile.TemporaryDirectory() as d:
+            m = Path(d)
+            for naam in ["dag1.xlsx", "dag2.csv", "koppeling.csv", "agendas.csv"]:
+                (m / naam).write_text("x", encoding="utf-8")
+            self.assertEqual(dagweb._export_bestanden(m), ["dag1.xlsx", "dag2.csv"])
 
 
 class KeuzelijstTests(unittest.TestCase):
