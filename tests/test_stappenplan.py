@@ -84,3 +84,19 @@ class InstructieTests(unittest.TestCase):
         tekst = maak_instructie(stappenplan(rijen, {}))
         self.assertIn("2026-12-08\n   Iedereen (2): A, C\n   Weghalen: B\n   Erbij:    C", tekst)
         self.assertIn("2026-12-01\n   Iedereen (2): A, B\n   Weghalen: niemand\n   Erbij:    niemand", tekst)
+
+
+class ReeksDrempelTests(unittest.TestCase):
+    def test_twee_keer_geen_vaste_groep(self):
+        from stappenplan import maak_instructie
+        rijen = [rij("A", "2026-12-01"), rij("A", "2026-12-08")]
+        tekst = maak_instructie(stappenplan(rijen, {}))
+        self.assertIn("losse trainingen", tekst)
+        self.assertNotIn("VASTE GROEP", tekst)
+
+    def test_drie_keer_wel_vaste_groep(self):
+        from stappenplan import maak_instructie
+        datums = ["2026-12-01", "2026-12-08", "2026-12-15"]
+        rijen = [rij("A", d) for d in datums]
+        tekst = maak_instructie(stappenplan(rijen, {}))
+        self.assertIn("VASTE GROEP (1): A", tekst)

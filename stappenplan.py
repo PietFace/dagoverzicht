@@ -11,7 +11,8 @@ Alleen indicatie-cliënten (de declarabele rijen) komen erin.
 from collections import defaultdict
 
 KERN = 0.75       # vanaf dit aandeel van de sessies is iemand vast
-KANDIDAAT = 0.5   # vanaf dit aandeel is iemand die niet vast is een kandidaat voor de kern
+KANDIDAAT = 0.5    # vanaf dit aandeel is iemand die niet vast is een kandidaat voor de kern
+REEKS_MIN = 2      # meer dan dit aantal gelijke trainingen = reeks met vaste groep
 
 
 def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
@@ -61,12 +62,16 @@ def maak_instructie(plan):
         stappen = reeksen[(les, tijd)]
         datums = sorted({s["datum"] for s in stappen})
         kern = sorted({s["naam"] for s in stappen if s["actie"] == "blok"})
-        regels = [
-            f"##### {les}, {tijd} uur ({len(datums)} keer, {datums[0]} t/m {datums[-1]})",
-            "",
-            f"VASTE GROEP ({len(kern)}): " + (", ".join(kern) if kern else "geen"),
-            "",
-        ]
+        if len(datums) <= REEKS_MIN:
+            # Minder dan 3 keer: geen vaste groep, alleen per datum de namen.
+            regels = [f"##### {les}, {tijd} uur (losse trainingen: {', '.join(datums)})", ""]
+        else:
+            regels = [
+                f"##### {les}, {tijd} uur ({len(datums)} keer, {datums[0]} t/m {datums[-1]})",
+                "",
+                f"VASTE GROEP ({len(kern)}): " + (", ".join(kern) if kern else "geen"),
+                "",
+            ]
         for datum in datums:
             dag = [s for s in stappen if s["datum"] == datum]
             aanwezig = sorted(s["naam"] for s in dag if s["actie"] in ("blok", "toevoegen"))
