@@ -73,8 +73,10 @@ def maak_instructie(plan):
             weg = [s["naam"] for s in dag if s["actie"] == "verwijderen"]
             erbij = [s["naam"] for s in dag if s["actie"] == "toevoegen"]
             kand = [s["naam"] for s in dag if s["actie"] == "toevoegen" and s["opmerking"]]
+            aanwezig = sorted(s["naam"] for s in dag if s["actie"] in ("blok", "toevoegen"))
+            regels.append(f"   {datum}: iedereen ({len(aanwezig)}): " + ", ".join(aanwezig))
             if not weg and not erbij:
-                regels.append(f"   {datum}: alleen de vaste groep")
+                regels.append("      wijziging: geen")
                 continue
             onderdelen = []
             if weg:
@@ -84,6 +86,6 @@ def maak_instructie(plan):
                 if kand:
                     tekst += "  (kandidaat voor de vaste groep: " + ", ".join(kand) + ")"
                 onderdelen.append(tekst)
-            regels.append(f"   {datum}: " + " | ".join(onderdelen))
+            regels.append("      wijziging: " + " | ".join(onderdelen))
         regels.append("")
     return "\n".join(regels)

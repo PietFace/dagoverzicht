@@ -82,5 +82,7 @@ class InstructieTests(unittest.TestCase):
         rijen = [rij("A", d) for d in datums] + [rij("B", d) for d in datums if d != "2026-12-08"]
         rijen.append(rij("C", "2026-12-08"))
         tekst = maak_instructie(stappenplan(rijen, {}))
-        self.assertIn("2026-12-08: weghalen uit de agenda: B | los toevoegen: C", tekst)
-        self.assertIn("2026-12-01: alleen de vaste groep", tekst)
+        self.assertIn("2026-12-08: iedereen (2): A, C", tekst)
+        self.assertIn("wijziging: weghalen uit de agenda: B | los toevoegen: C", tekst)
+        self.assertIn("2026-12-01: iedereen (2): A, B", tekst)
+        self.assertIn("wijziging: geen", tekst)
