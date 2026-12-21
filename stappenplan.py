@@ -47,3 +47,43 @@ def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
                 stap(datum, "toevoegen", naam, "kandidaat voor kern" if kand else "")
     stappen.sort(key=lambda s: (s["datum"], s["tijd"], s["les"], s["actie"], s["naam"]))
     return stappen
+
+
+def maak_instructie(plan):
+    """Gewone tekst: per groep de vaste kern om in één keer te plakken, en per datum wat weg en wat erbij."""
+    if not plan:
+        return "Geen groepen gevonden in de export.\n"
+    reeksen = defaultdict(list)
+    for stap in plan:
+        reeksen[(stap["les"], stap["tijd"])].append(stap)
+    regels = []
+    for (les, tijd) in sorted(reeksen, key=lambda k: (k[1], k[0])):
+        stappen = reeksen[(les, tijd)]
+        datums = sorted({s["datum"] for s in stappen})
+        kern = sorted({s["naam"] for s in stappen if s["actie"] == "blok"})
+        regels.append(f"=== {les}, {tijd} uur: {len(datums)} keer ({datums[0]} t/m {datums[-1]}) ===")
+        if kern:
+            regels.append(f"Vaste groep, {len(kern)} personen: in één keer plakken:")
+            regels.append("   " + ", ".join(kern))
+        else:
+            regels.append("Geen vaste groep (niemand is vaak genoeg aanwezig).")
+        regels.append("Per datum:")
+        for datum in datums:
+            dag = [s for s in stappen if s["datum"] == datum]
+            weg = [s["naam"] for s in dag if s["actie"] == "verwijderen"]
+            erbij = [s["naam"] for s in dag if s["actie"] == "toevoegen"]
+            kand = [s["naam"] for s in dag if s["actie"] == "toevoegen" and s["opmerking"]]
+            if not weg and not erbij:
+                regels.append(f"   {datum}: alleen de vaste groep")
+                continue
+            onderdelen = []
+            if weg:
+                onderdelen.append("weghalen uit de agenda: " + ", ".join(weg))
+            if erbij:
+                tekst = "los toevoegen: " + ", ".join(erbij)
+                if kand:
+                    tekst += "  (kandidaat voor de vaste groep: " + ", ".join(kand) + ")"
+                onderdelen.append(tekst)
+            regels.append(f"   {datum}: " + " | ".join(onderdelen))
+        regels.append("")
+    return "\n".join(regels)

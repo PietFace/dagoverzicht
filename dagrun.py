@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from sessie import combineer_sessie, lees_sessie_sets
-from stappenplan import stappenplan
+from stappenplan import maak_instructie, stappenplan
 from declaratie import (
     WERKLIJST_KOLOMMEN,
     bouw_werklijst,
@@ -112,18 +112,26 @@ def main(argv=None):
     koppeling = lees_csv_dict(args.koppeling, "naam", "patient_nr")
     agendas = lees_csv_dict(args.agendas, "trainer", "agenda")
 
+    if aantallen is not None:
+        plan = stappenplan(rijen, koppeling)
+        schrijf_csv(uit / "stappenplan.csv", plan, STAPPEN_KOLOMMEN)
+        instructie = maak_instructie(plan)
+        (uit / "instructie.txt").write_text(instructie, encoding="utf-8")
+
     werklijst, zonder_product = werklijst_voor_dag(rijen, koppeling, agendas, args.datum, aantallen)
     if not werklijst:
         print(f"Geen declaraties op {args.datum} in de export.")
+        if aantallen is not None:
+            print("\nINSTRUCTIE VOOR ALLE DATA IN DE EXPORT\n" + "=" * 40)
+            print(instructie)
         return 0
 
     schrijf_csv(uit / f"werklijst_{args.datum}.csv", werklijst, WERKLIJST_KOLOMMEN)
     schrijf_verslag(uit / f"dagverslag_{args.datum}.csv", werklijst)
     toon_overzicht(werklijst)
     if aantallen is not None:
-        plan = stappenplan(rijen, koppeling)
-        schrijf_csv(uit / "stappenplan.csv", plan, STAPPEN_KOLOMMEN)
-        toon_stappen(plan, args.datum)
+        print("\nINSTRUCTIE VOOR ALLE DATA IN DE EXPORT\n" + "=" * 40)
+        print(instructie)
     print(f"\nRegels zonder product op deze dag (niet gedeclareerd): "
           f"{sum(1 for z in zonder_product if z['datum'] == args.datum)}")
     print(f"Bestanden in: {uit.resolve()}")

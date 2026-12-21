@@ -64,3 +64,23 @@ class ToonStappenTests(unittest.TestCase):
         self.assertIn("Plakken in één keer: 1", tekst)
         self.assertIn("Uit de agenda halen: 0", tekst)
         self.assertIn("Los toevoegen: 0", tekst)
+
+
+class InstructieTests(unittest.TestCase):
+    def test_groep_over_meerdere_weken(self):
+        from stappenplan import maak_instructie
+        datums = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22"]
+        rijen = [rij(n, d) for d in datums for n in ["A", "B"]]
+        tekst = maak_instructie(stappenplan(rijen, {}))
+        self.assertIn("4 keer (2026-12-01 t/m 2026-12-22)", tekst)
+        self.assertIn("in één keer plakken", tekst)
+        self.assertIn("A, B", tekst)
+
+    def test_weghalen_en_toevoegen_per_datum(self):
+        from stappenplan import maak_instructie
+        datums = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22"]
+        rijen = [rij("A", d) for d in datums] + [rij("B", d) for d in datums if d != "2026-12-08"]
+        rijen.append(rij("C", "2026-12-08"))
+        tekst = maak_instructie(stappenplan(rijen, {}))
+        self.assertIn("2026-12-08: weghalen uit de agenda: B | los toevoegen: C", tekst)
+        self.assertIn("2026-12-01: alleen de vaste groep", tekst)
