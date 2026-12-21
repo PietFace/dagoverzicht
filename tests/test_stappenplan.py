@@ -72,8 +72,8 @@ class InstructieTests(unittest.TestCase):
         datums = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22"]
         rijen = [rij(n, d) for d in datums for n in ["A", "B"]]
         tekst = maak_instructie(stappenplan(rijen, {}))
-        self.assertIn("4 keer (2026-12-01 t/m 2026-12-22)", tekst)
-        self.assertIn("in één keer plakken", tekst)
+        self.assertIn("4 keer, 2026-12-01 t/m 2026-12-22", tekst)
+        self.assertIn("VASTE GROEP (2): A, B", tekst)
         self.assertIn("A, B", tekst)
 
     def test_weghalen_en_toevoegen_per_datum(self):
@@ -82,7 +82,5 @@ class InstructieTests(unittest.TestCase):
         rijen = [rij("A", d) for d in datums] + [rij("B", d) for d in datums if d != "2026-12-08"]
         rijen.append(rij("C", "2026-12-08"))
         tekst = maak_instructie(stappenplan(rijen, {}))
-        self.assertIn("2026-12-08: iedereen (2): A, C", tekst)
-        self.assertIn("wijziging: weghalen uit de agenda: B | los toevoegen: C", tekst)
-        self.assertIn("2026-12-01: iedereen (2): A, B", tekst)
-        self.assertIn("wijziging: geen", tekst)
+        self.assertIn("2026-12-08\n   Iedereen (2): A, C\n   Weghalen: B\n   Erbij:    C", tekst)
+        self.assertIn("2026-12-01\n   Iedereen (2): A, B\n   Weghalen: niemand\n   Erbij:    niemand", tekst)

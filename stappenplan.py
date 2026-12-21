@@ -50,42 +50,36 @@ def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
 
 
 def maak_instructie(plan):
-    """Gewone tekst: per groep de vaste kern om in één keer te plakken, en per datum wat weg en wat erbij."""
+    """Overzicht per groep en per dag, als blokjes onder elkaar."""
     if not plan:
         return "Geen groepen gevonden in de export.\n"
     reeksen = defaultdict(list)
     for stap in plan:
         reeksen[(stap["les"], stap["tijd"])].append(stap)
-    regels = []
+    blokken = []
     for (les, tijd) in sorted(reeksen, key=lambda k: (k[1], k[0])):
         stappen = reeksen[(les, tijd)]
         datums = sorted({s["datum"] for s in stappen})
         kern = sorted({s["naam"] for s in stappen if s["actie"] == "blok"})
-        regels.append(f"=== {les}, {tijd} uur: {len(datums)} keer ({datums[0]} t/m {datums[-1]}) ===")
-        if kern:
-            regels.append(f"Vaste groep, {len(kern)} personen: in één keer plakken:")
-            regels.append("   " + ", ".join(kern))
-        else:
-            regels.append("Geen vaste groep (niemand is vaak genoeg aanwezig).")
-        regels.append("Per datum:")
+        regels = [
+            f"##### {les}, {tijd} uur ({len(datums)} keer, {datums[0]} t/m {datums[-1]})",
+            "",
+            f"VASTE GROEP ({len(kern)}): " + (", ".join(kern) if kern else "geen"),
+            "",
+        ]
         for datum in datums:
             dag = [s for s in stappen if s["datum"] == datum]
-            weg = [s["naam"] for s in dag if s["actie"] == "verwijderen"]
-            erbij = [s["naam"] for s in dag if s["actie"] == "toevoegen"]
-            kand = [s["naam"] for s in dag if s["actie"] == "toevoegen" and s["opmerking"]]
             aanwezig = sorted(s["naam"] for s in dag if s["actie"] in ("blok", "toevoegen"))
-            regels.append(f"   {datum}: iedereen ({len(aanwezig)}): " + ", ".join(aanwezig))
-            if not weg and not erbij:
-                regels.append("      wijziging: geen")
-                continue
-            onderdelen = []
-            if weg:
-                onderdelen.append("weghalen uit de agenda: " + ", ".join(weg))
-            if erbij:
-                tekst = "los toevoegen: " + ", ".join(erbij)
-                if kand:
-                    tekst += "  (kandidaat voor de vaste groep: " + ", ".join(kand) + ")"
-                onderdelen.append(tekst)
-            regels.append("      wijziging: " + " | ".join(onderdelen))
-        regels.append("")
-    return "\n".join(regels)
+            weg = sorted(s["naam"] for s in dag if s["actie"] == "verwijderen")
+            erbij = sorted(s["naam"] for s in dag if s["actie"] == "toevoegen")
+            kand = sorted(s["naam"] for s in dag if s["actie"] == "toevoegen" and s["opmerking"])
+            regels.append(f"{datum}")
+            regels.append(f"   Iedereen ({len(aanwezig)}): " + ", ".join(aanwezig))
+            regels.append("   Weghalen: " + (", ".join(weg) if weg else "niemand"))
+            erbij_tekst = ", ".join(erbij) if erbij else "niemand"
+            if kand:
+                erbij_tekst += f"   (kandidaat voor vaste groep: {', '.join(kand)})"
+            regels.append("   Erbij:    " + erbij_tekst)
+            regels.append("")
+        blokken.append("\n".join(regels))
+    return "\n".join(blokken)
