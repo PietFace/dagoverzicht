@@ -74,7 +74,7 @@ button.primair:hover{background:var(--accent)}
     <div class="veld"><label>Trainin-exports in map invoer</label><div class="chips">{{EXPORTLIJST}}</div></div>
     <div class="veld"><label for="formaat">Formaat export</label>
       <select id="formaat"><option value="sessie">sessie-overzicht</option><option value="declaratie">declaratie (oud tabblad)</option></select></div>
-    <div class="veld"><label for="koppeling">koppeling.csv</label><select id="koppeling">{{KOPPELING}}</select></div>
+    <div class="veld"><label for="koppeling">koppeling.csv (optioneel)</label><select id="koppeling"><option value="">— geen koppeling —</option>{{KOPPELING}}</select></div>
     <div class="veld"><label for="agendas">agendas.csv</label><select id="agendas">{{AGENDAS}}</select></div>
     <div class="veld"><label for="datum">Datum (JJJJ-MM-DD)</label><input id="datum" value="{{VANDAAG}}"></div>
   </div>
@@ -104,7 +104,7 @@ async function post(pad, body){
 }
 function zet(el, tekst, soort){ el.textContent = tekst; el.className = soort || ""; }
 function maak(){
-  for (const id of ["koppeling","agendas"]) {
+  for (const id of ["agendas"]) {
     if (!v(id)) { zet(uit, "Kies eerst een bestand bij " + id + ".csv (zet het bestand in de map invoer).", "fout"); return; }
   }
   zet(uit, "Bezig...");
@@ -279,10 +279,11 @@ def maak_handler(invoer, uit, token, laatste_ping):
                 csvs = _bestanden(invoer, {".csv"})
                 if not exports:
                     return self._json(400, {"tekst": "Er staan nog geen exports in de map invoer.", "gelukt": False})
-                if body.get("koppeling") not in csvs or body.get("agendas") not in csvs:
+                kop = body.get("koppeling") or ""
+                if (kop and kop not in csvs) or body.get("agendas") not in csvs:
                     return self._json(400, {"tekst": "Kies een bestand uit de lijst (map 'invoer').", "gelukt": False})
                 gelukt, tekst = gui.draai(
-                    [str(invoer / n) for n in exports], str(invoer / body["koppeling"]),
+                    [str(invoer / n) for n in exports], str(invoer / kop) if kop else "",
                     str(invoer / body["agendas"]), body.get("datum", ""),
                     body.get("formaat", "sessie"), str(uit))
                 return self._json(200, {"gelukt": gelukt, "tekst": tekst})

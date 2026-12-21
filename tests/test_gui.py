@@ -49,8 +49,13 @@ class DraaiTests(unittest.TestCase):
         self.assertFalse(gelukt)
         self.assertIn("JJJJ-MM-DD", tekst)
 
-    def test_leeg_koppelingsveld_geeft_duidelijke_melding(self):
+    def test_leeg_koppelingsveld_is_toegestaan(self):
         gelukt, tekst = gui.draai(str(self.export), "", str(self.agendas), "2026-12-17", "sessie", str(self.uit))
+        self.assertTrue(gelukt, tekst)
+
+    def test_opgegeven_koppeling_die_ontbreekt_geeft_melding(self):
+        gelukt, tekst = gui.draai(str(self.export), str(self.uit / "geen.csv"), str(self.agendas),
+                                  "2026-12-17", "sessie", str(self.uit))
         self.assertFalse(gelukt)
         self.assertIn("koppeling.csv", tekst)
 

@@ -84,7 +84,7 @@ def schrijf_verslag(pad, werklijst, ingevoerd=None):
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--lijst", required=True, nargs="+", help="één of meer Trainin-exports (.xlsx of .csv)")
-    parser.add_argument("--koppeling", required=True, help="csv: naam;patient_nr")
+    parser.add_argument("--koppeling", default="", help="optioneel. csv: naam;patient_nr")
     parser.add_argument("--agendas", required=True, help="csv: trainer;agenda")
     parser.add_argument("--datum", required=True, help="dag in formaat YYYY-MM-DD")
     parser.add_argument("--uit", required=True, help="map voor de uitvoer")
@@ -109,7 +109,7 @@ def main(argv=None):
         for pad in args.lijst:
             rijen.extend(lees_declaratielijst(pad))
         rijen = list({(r["naam"], r["datum"], r["tijd"], r["les"], r["trainer"]): r for r in rijen}.values())
-    koppeling = lees_csv_dict(args.koppeling, "naam", "patient_nr")
+    koppeling = lees_csv_dict(args.koppeling, "naam", "patient_nr") if args.koppeling else {}
     agendas = lees_csv_dict(args.agendas, "trainer", "agenda")
 
     if aantallen is not None:
