@@ -58,3 +58,16 @@ class SamenvoegenTests(unittest.TestCase):
         rijen, aantallen, _ = res
         self.assertEqual(sorted(r["naam"] for r in rijen), ["Anna Test", "Ben Test"])
         self.assertEqual(list(aantallen.values()), [2])
+
+
+class CreditproductTests(unittest.TestCase):
+    def test_alleen_indicatie_in_creditproduct_wordt_gedeclareerd(self):
+        kop = "Sessie starttijd\tSessie eindtijd\tVoornaam\tAchternaam\tSessie\tTrainer\tDeelnemers aanwezig\tKlantgroep\tCreditproduct\n"
+        d, pad = schrijf(kop +
+            "2026-12-17 09:00:00\t2026-12-17 10:00:00\tAnna\tTest\tRG24\tFrank\t1\tIndicatie\tRG24 Sporten op indicatie | 1x per week\n"
+            "2026-12-17 09:00:00\t2026-12-17 10:00:00\tBen\tTest\tRG24\tFrank\t1\tIndicatie\tRG24 Abonnement | 1 keer per week\n"
+            "2026-12-17 09:00:00\t2026-12-17 10:00:00\tCas\tTest\tRG24\tFrank\t1\t\tRG24 Abonnement | 2 keer per week\n")
+        with d:
+            mee, aantallen, _ = lees_sessie_export(pad)
+        self.assertEqual([m["naam"] for m in mee], ["Anna Test"])
+        self.assertEqual(list(aantallen.values()), [3])  # alle aanwezigen tellen voor de code

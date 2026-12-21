@@ -1,6 +1,7 @@
 """Leest het sessie-overzicht (export met kolom 'Deelnemers aanwezig' en 'Klantgroep').
 
-Declareren: alleen aanwezig (1) met Klantgroep 'Indicatie'.
+Declareren: alleen aanwezig (1) met 'indicatie' in de kolom Creditproduct.
+Abonnement wordt nooit gedeclareerd. Ontbreekt de kolom Creditproduct, dan geldt Klantgroep 'Indicatie'.
 Code per les: op basis van ALLE aanwezigen in die les, abonnement en indicatie samen.
 """
 import csv
@@ -31,11 +32,17 @@ def _starttijd(waarde):
     return datetime.fromisoformat(str(waarde).strip())
 
 
+def _is_indicatie(r):
+    if "Creditproduct" in r:
+        return "indicatie" in (r.get("Creditproduct") or "").lower()
+    return (r.get("Klantgroep") or "").strip() == "Indicatie"
+
+
 def lees_sessie_sets(pad):
     """Leest één export. Geeft (declarabele rijen, sets per les met aanwezige namen, overgeslagen).
 
     sets: (datum, tijd, les) -> set van namen van alle aanwezigen (abonnement én indicatie).
-    Declarabel: aanwezig én Klantgroep = Indicatie.
+    Declarabel: aanwezig én 'indicatie' in Creditproduct (zonder die kolom: Klantgroep = Indicatie).
     """
     declarabel, sets, overgeslagen = [], {}, 0
     for r in _lees_rijen(pad):
@@ -50,7 +57,7 @@ def lees_sessie_sets(pad):
         naam = f"{r['Voornaam'].strip()} {r['Achternaam'].strip()}".strip()
         sleutel = (start.date().isoformat(), start.strftime("%H:%M"), les)
         sets.setdefault(sleutel, set()).add(naam)
-        if (r.get("Klantgroep") or "").strip() != "Indicatie":
+        if not _is_indicatie(r):
             continue
         declarabel.append({
             "naam": naam, "product": SESSIE_PRODUCT,
