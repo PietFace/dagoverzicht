@@ -1,6 +1,6 @@
 """Stappenplan per les-reeks: wat plak je in één keer, wat haal je weg, wat voeg je los toe.
 
-Reeks = zelfde les en zelfde tijd, over meerdere datums (de trainer hoort niet bij de reeks).
+Reeks = zelfde weekdag, zelfde tijd en zelfde les, over meerdere datums (de trainer hoort niet bij de reeks).
 Per datum:
   blok        vaste kern die op die dag aanwezig is: in één keer plakken
   verwijderen vaste kern die die dag NIET aanwezig is: uit de agenda halen
@@ -9,21 +9,32 @@ Per datum:
 Alleen indicatie-cliënten (de declarabele rijen) komen erin.
 """
 from collections import defaultdict
+from datetime import date
 
 KERN = 0.75       # vanaf dit aandeel van de sessies is iemand vast
 KANDIDAAT = 0.5    # vanaf dit aandeel is iemand die niet vast is een kandidaat voor de kern
 REEKS_MIN = 2      # meer dan dit aantal gelijke trainingen = reeks met vaste groep
 
+DAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
+
+
+def _weekdag(datum):
+    return date.fromisoformat(datum).weekday()
+
+
+def _nl(datum):
+    return date.fromisoformat(datum).strftime("%d-%m-%Y")
+
 
 def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
     """rijen: declarabele regels met naam, datum, tijd, les, trainer.
     Geeft een lijst van dicts met datum, tijd, les, trainer, actie, naam, patient_nr, opmerking."""
-    reeksen = defaultdict(lambda: defaultdict(set))  # (les, tijd) -> datum -> namen
+    reeksen = defaultdict(lambda: defaultdict(set))  # (weekdag, tijd, les) -> datum -> namen
     for r in rijen:
-        reeksen[(r["les"], r["tijd"])][r["datum"]].add(r["naam"])
+        reeksen[(_weekdag(r["datum"]), r["tijd"], r["les"])][r["datum"]].add(r["naam"])
 
     stappen = []
-    for (les, tijd), per_datum in reeksen.items():
+    for (_, tijd, les), per_datum in reeksen.items():
         n = len(per_datum)
         teller = defaultdict(int)
         for namen in per_datum.values():
@@ -50,41 +61,42 @@ def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
     return stappen
 
 
+def _namen(namen, teken=" "):
+    return [f"      {teken} {n}" for n in namen] or ["        niemand"]
+
+
 def maak_instructie(plan):
-    """Overzicht per groep en per dag, als blokjes onder elkaar."""
+    """Eerst alle gevonden groepen, dan per groep een blokje per dag met de namen onder elkaar."""
     if not plan:
         return "Geen groepen gevonden in de export.\n"
     reeksen = defaultdict(list)
-    for stap in plan:
-        reeksen[(stap["les"], stap["tijd"])].append(stap)
-    blokken = []
-    for (les, tijd) in sorted(reeksen, key=lambda k: (k[1], k[0])):
-        stappen = reeksen[(les, tijd)]
+    for s in plan:
+        reeksen[(_weekdag(s["datum"]), s["tijd"], s["les"])].append(s)
+    overzicht = ["GEVONDEN GROEPEN"]
+    regels = []
+    for sleutel in sorted(reeksen):
+        dag, tijd, les = sleutel
+        stappen = reeksen[sleutel]
         datums = sorted({s["datum"] for s in stappen})
-        kern = sorted({s["naam"] for s in stappen if s["actie"] == "blok"})
-        if len(datums) <= REEKS_MIN:
-            # Minder dan 3 keer: geen vaste groep, alleen per datum de namen.
-            regels = [f"##### {les}, {tijd} uur (losse trainingen: {', '.join(datums)})", ""]
+        titel = f"{DAGEN[dag]} {tijd} - {les}"
+        overzicht.append(f"   {titel}: {len(datums)} keer")
+        regels += ["", "=" * 50, titel.upper(), f"{len(datums)} keer: {_nl(datums[0])} t/m {_nl(datums[-1])}", "=" * 50]
+        reeks = len(datums) > REEKS_MIN
+        if reeks:
+            kern = sorted({s["naam"] for s in stappen if s["actie"] == "blok"})
+            regels += [f"VASTE GROEP ({len(kern)}), bij elke training neerzetten:", *_namen(kern)]
         else:
-            regels = [
-                f"##### {les}, {tijd} uur ({len(datums)} keer, {datums[0]} t/m {datums[-1]})",
-                "",
-                f"VASTE GROEP ({len(kern)}): " + (", ".join(kern) if kern else "geen"),
-                "",
-            ]
+            regels.append("Te weinig trainingen voor een vaste groep.")
         for datum in datums:
-            dag = [s for s in stappen if s["datum"] == datum]
-            aanwezig = sorted(s["naam"] for s in dag if s["actie"] in ("blok", "toevoegen"))
-            weg = sorted(s["naam"] for s in dag if s["actie"] == "verwijderen")
-            erbij = sorted(s["naam"] for s in dag if s["actie"] == "toevoegen")
-            kand = sorted(s["naam"] for s in dag if s["actie"] == "toevoegen" and s["opmerking"])
-            regels.append(f"{datum}")
-            regels.append(f"   Iedereen ({len(aanwezig)}): " + ", ".join(aanwezig))
-            regels.append("   Weghalen: " + (", ".join(weg) if weg else "niemand"))
-            erbij_tekst = ", ".join(erbij) if erbij else "niemand"
-            if kand:
-                erbij_tekst += f"   (kandidaat voor vaste groep: {', '.join(kand)})"
-            regels.append("   Erbij:    " + erbij_tekst)
-            regels.append("")
-        blokken.append("\n".join(regels))
-    return "\n".join(blokken)
+            per_actie = defaultdict(list)
+            for s in stappen:
+                if s["datum"] == datum:
+                    per_actie[s["actie"]].append(s)
+            iedereen = sorted(s["naam"] for s in per_actie["blok"] + per_actie["toevoegen"])
+            regels += ["", f"--- {DAGEN[dag]} {_nl(datum)} ---"]
+            if reeks:
+                erbij = [s["naam"] + (" (komt vaak)" if s["opmerking"] else "") for s in per_actie["toevoegen"]]
+                regels += ["   Eruit halen:", *_namen([s["naam"] for s in per_actie["verwijderen"]], "-")]
+                regels += ["   Erbij zetten:", *_namen(erbij, "+")]
+            regels += [f"   Iedereen die er moet staan ({len(iedereen)}):", *_namen(iedereen)]
+    return "\n".join(overzicht + regels) + "\n"

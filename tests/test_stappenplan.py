@@ -67,36 +67,31 @@ class ToonStappenTests(unittest.TestCase):
 
 
 class InstructieTests(unittest.TestCase):
-    def test_groep_over_meerdere_weken(self):
-        from stappenplan import maak_instructie
-        datums = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22"]
-        rijen = [rij(n, d) for d in datums for n in ["A", "B"]]
-        tekst = maak_instructie(stappenplan(rijen, {}))
-        self.assertIn("4 keer, 2026-12-01 t/m 2026-12-22", tekst)
-        self.assertIn("VASTE GROEP (2): A, B", tekst)
-        self.assertIn("A, B", tekst)
+    DATUMS = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22"]
 
-    def test_weghalen_en_toevoegen_per_datum(self):
+    def tekst(self, rijen):
         from stappenplan import maak_instructie
-        datums = ["2026-12-01", "2026-12-08", "2026-12-15", "2026-12-22"]
-        rijen = [rij("A", d) for d in datums] + [rij("B", d) for d in datums if d != "2026-12-08"]
-        rijen.append(rij("C", "2026-12-08"))
-        tekst = maak_instructie(stappenplan(rijen, {}))
-        self.assertIn("2026-12-08\n   Iedereen (2): A, C\n   Weghalen: B\n   Erbij:    C", tekst)
-        self.assertIn("2026-12-01\n   Iedereen (2): A, B\n   Weghalen: niemand\n   Erbij:    niemand", tekst)
+        return maak_instructie(stappenplan(rijen, {}))
+
+    def test_eruit_erbij_en_iedereen_per_dag(self):
+        rijen = [rij("A", d) for d in self.DATUMS] + [rij("B", d) for d in self.DATUMS if d != "2026-12-08"]
+        tekst = self.tekst(rijen + [rij("C", "2026-12-08")])
+        self.assertIn("VASTE GROEP (2), bij elke training neerzetten:\n        A\n        B\n", tekst)
+        self.assertIn("--- dinsdag 08-12-2026 ---\n   Eruit halen:\n      - B\n   Erbij zetten:\n      + C\n"
+                      "   Iedereen die er moet staan (2):\n        A\n        C\n", tekst)
+
+    def test_vaste_groep_pas_bij_meer_dan_twee(self):
+        self.assertNotIn("VASTE GROEP", self.tekst([rij("A", d) for d in self.DATUMS[:2]]))
+        self.assertIn("VASTE GROEP", self.tekst([rij("A", d) for d in self.DATUMS[:3]]))
+
+    def test_zelfde_les_en_tijd_op_andere_weekdag_is_andere_groep(self):
+        ma, do = ["2026-11-30", "2026-12-07", "2026-12-14"], ["2026-12-03", "2026-12-10", "2026-12-17"]
+        plan = stappenplan([rij("A", d) for d in ma] + [rij("B", d) for d in do], {})
+        self.assertEqual({s["actie"] for s in plan}, {"blok"})
+        tekst = self.tekst([rij("A", d) for d in ma] + [rij("B", d) for d in do])
+        self.assertIn("maandag 09:00 - Rug: 3 keer", tekst)
+        self.assertIn("donderdag 09:00 - Rug: 3 keer", tekst)
 
 
-class ReeksDrempelTests(unittest.TestCase):
-    def test_twee_keer_geen_vaste_groep(self):
-        from stappenplan import maak_instructie
-        rijen = [rij("A", "2026-12-01"), rij("A", "2026-12-08")]
-        tekst = maak_instructie(stappenplan(rijen, {}))
-        self.assertIn("losse trainingen", tekst)
-        self.assertNotIn("VASTE GROEP", tekst)
-
-    def test_drie_keer_wel_vaste_groep(self):
-        from stappenplan import maak_instructie
-        datums = ["2026-12-01", "2026-12-08", "2026-12-15"]
-        rijen = [rij("A", d) for d in datums]
-        tekst = maak_instructie(stappenplan(rijen, {}))
-        self.assertIn("VASTE GROEP (1): A", tekst)
+if __name__ == "__main__":
+    unittest.main()
