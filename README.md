@@ -25,6 +25,7 @@ Het venster stopt vanzelf ongeveer 30 seconden nadat je het sluit.
 - Declareren: alleen aanwezig (1) en Klantgroep = Indicatie.
 - Code per les: op basis van **alle** aanwezigen in die les (abonnement én indicatie):
   1 → 1000, 2 → 1316, 3 → 1317, 4 → 1318, 5 of meer → 1319.
+- Verandert een groep blijvend, dan splitst het programma de reeks zelf in periodes (minstens 3 trainingen).
 - Stappenplan: vaste groep (iedereen die er minstens 30% van de keren was), uit de agenda halen, los toevoegen. Instelling `KERN` in `stappenplan.py`.
 
 ## Tests

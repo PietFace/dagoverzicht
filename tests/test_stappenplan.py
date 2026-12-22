@@ -36,7 +36,7 @@ class StappenplanTests(unittest.TestCase):
     def test_grens_van_30_procent(self):
         datums = [f"2026-{m:02d}-{d:02d}" for m, d in
                   [(10, 1), (10, 8), (10, 15), (10, 22), (10, 29), (11, 5), (11, 12), (11, 19), (11, 26), (12, 3)]]
-        rijen = [rij("A", d) for d in datums] + [rij("Drie", d) for d in datums[:3]] + [rij("Twee", d) for d in datums[:2]]
+        rijen = [rij("A", d) for d in datums] + [rij("Drie", d) for d in datums[::4]] + [rij("Twee", d) for d in datums[2:7:4]]
         telling = {}
         for s in stappenplan(rijen, {}):
             telling[(s["naam"], s["actie"])] = telling.get((s["naam"], s["actie"]), 0) + 1
@@ -93,6 +93,40 @@ class InstructieTests(unittest.TestCase):
         tekst = self.tekst([rij("A", d) for d in ma] + [rij("B", d) for d in do])
         self.assertIn("maandag 09:00 - Rug: 3 keer", tekst)
         self.assertIn("donderdag 09:00 - Rug: 3 keer", tekst)
+
+
+class PeriodeTests(unittest.TestCase):
+    VAST = {"A", "B", "C", "D", "E"}
+
+    def verdeel(self, sessies):
+        from stappenplan import verdeel_in_periodes
+        return verdeel_in_periodes(sessies)
+
+    def test_losse_uitzonderingen_geven_geen_nieuwe_periode(self):
+        sessies = [set(self.VAST) for _ in range(10)]
+        sessies[2] -= {"A"}
+        sessies[5] = {"C"}
+        sessies[7] |= {"X"}
+        self.assertEqual(self.verdeel(sessies), [(0, 10)])
+
+    def test_blijvende_wisseling_geeft_twee_periodes(self):
+        sessies = [self.VAST | {"Oud1", "Oud2"}] * 5 + [self.VAST | {"Nieuw1", "Nieuw2"}] * 5
+        self.assertEqual(self.verdeel(sessies), [(0, 5), (5, 10)])
+
+    def test_korte_reeks_blijft_heel(self):
+        self.assertEqual(self.verdeel([{"A"}, {"B"}]), [(0, 2)])
+        self.assertEqual(self.verdeel([{"A"}] * 2 + [{"B"}] * 2), [(0, 4)])
+
+    def test_instructie_toont_periodes_en_wijziging(self):
+        from stappenplan import maak_instructie
+        datums = [f"2026-10-{d:02d}" for d in (1, 8, 15, 22, 29)] + [f"2026-11-{d:02d}" for d in (5, 12, 19, 26)] + ["2026-12-03"]
+        rijen = [rij(n, d) for i, d in enumerate(datums)
+                 for n in ["A"] + (["Oud1", "Oud2"] if i < 5 else ["Nieuw1", "Nieuw2"])]
+        plan = stappenplan(rijen, {})
+        self.assertEqual({s["actie"] for s in plan}, {"blok"})
+        tekst = maak_instructie(plan)
+        self.assertIn("PERIODE 2: 05-11-2026 t/m 03-12-2026 (5 keer)", tekst)
+        self.assertIn("Anders dan de vorige periode:\n      - Oud1\n      - Oud2\n      + Nieuw1\n      + Nieuw2\n", tekst)
 
 
 if __name__ == "__main__":

@@ -49,7 +49,7 @@ def toon_overzicht(werklijst):
     return klaar
 
 
-STAPPEN_KOLOMMEN = ["datum", "tijd", "les", "trainer", "actie", "naam", "patient_nr", "opmerking"]
+STAPPEN_KOLOMMEN = ["periode", "datum", "tijd", "les", "trainer", "actie", "naam", "patient_nr", "opmerking"]
 
 
 def toon_stappen(plan, datum):
