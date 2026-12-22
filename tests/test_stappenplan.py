@@ -33,13 +33,15 @@ class StappenplanTests(unittest.TestCase):
         self.assertIn(("verwijderen", "B", "2026-12-08"), [(s["actie"], s["naam"], s["datum"]) for s in stap])
         self.assertNotIn(("blok", "B", "2026-12-08"), [(s["actie"], s["naam"], s["datum"]) for s in stap])
 
-    def test_kandidaat_voor_kern_bij_vaak_toevoegen(self):
-        s = self._acties("2026-12-01")
-        self.assertEqual(s[("toevoegen", "E")]["opmerking"], "kandidaat voor kern")
-
-    def test_zeldzaam_toevoegen_geen_kandidaat(self):
-        s = self._acties("2026-12-08")
-        self.assertEqual(s[("toevoegen", "F")]["opmerking"], "")
+    def test_grens_van_30_procent(self):
+        datums = [f"2026-{m:02d}-{d:02d}" for m, d in
+                  [(10, 1), (10, 8), (10, 15), (10, 22), (10, 29), (11, 5), (11, 12), (11, 19), (11, 26), (12, 3)]]
+        rijen = [rij("A", d) for d in datums] + [rij("Drie", d) for d in datums[:3]] + [rij("Twee", d) for d in datums[:2]]
+        telling = {}
+        for s in stappenplan(rijen, {}):
+            telling[(s["naam"], s["actie"])] = telling.get((s["naam"], s["actie"]), 0) + 1
+        self.assertEqual(telling, {("A", "blok"): 10, ("Drie", "blok"): 3, ("Drie", "verwijderen"): 7,
+                                   ("Twee", "toevoegen"): 2})
 
     def test_patient_nr_uit_koppeling(self):
         s = self._acties("2026-12-01")

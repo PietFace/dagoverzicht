@@ -25,8 +25,7 @@ Het venster stopt vanzelf ongeveer 30 seconden nadat je het sluit.
 - Declareren: alleen aanwezig (1) en Klantgroep = Indicatie.
 - Code per les: op basis van **alle** aanwezigen in die les (abonnement én indicatie):
   1 → 1000, 2 → 1316, 3 → 1317, 4 → 1318, 5 of meer → 1319.
-- Stappenplan: vaste kern (standaard 75% van de sessies), uit de agenda halen, los toevoegen
-  (kandidaat voor kern vanaf 50%). Instellingen in `stappenplan.py`.
+- Stappenplan: vaste groep (iedereen die er minstens 30% van de keren was), uit de agenda halen, los toevoegen. Instelling `KERN` in `stappenplan.py`.
 
 ## Tests
     python -m unittest discover -s tests

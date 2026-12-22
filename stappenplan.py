@@ -5,14 +5,12 @@ Per datum:
   blok        vaste kern die op die dag aanwezig is: in één keer plakken
   verwijderen vaste kern die die dag NIET aanwezig is: uit de agenda halen
   toevoegen   aanwezig maar niet in de kern: los toevoegen
-              (kandidaat voor kern als de persoon vaak genoeg terugkomt)
 Alleen indicatie-cliënten (de declarabele rijen) komen erin.
 """
 from collections import defaultdict
 from datetime import date
 
-KERN = 0.75       # vanaf dit aandeel van de sessies is iemand vast
-KANDIDAAT = 0.5    # vanaf dit aandeel is iemand die niet vast is een kandidaat voor de kern
+KERN = 0.30       # vanaf dit aandeel van de trainingen hoort iemand bij de groep (weghalen is sneller dan los toevoegen)
 REEKS_MIN = 2      # meer dan dit aantal gelijke trainingen = reeks met vaste groep
 
 DAGEN = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"]
@@ -26,7 +24,7 @@ def _nl(datum):
     return date.fromisoformat(datum).strftime("%d-%m-%Y")
 
 
-def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
+def stappenplan(rijen, koppeling, kern=KERN):
     """rijen: declarabele regels met naam, datum, tijd, les, trainer.
     Geeft een lijst van dicts met datum, tijd, les, trainer, actie, naam, patient_nr, opmerking."""
     reeksen = defaultdict(lambda: defaultdict(set))  # (weekdag, tijd, les) -> datum -> namen
@@ -42,10 +40,10 @@ def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
                 teller[naam] += 1
         vast = {p for p, c in teller.items() if c / n >= kern}
 
-        def stap(datum, actie, naam, opmerking=""):
+        def stap(datum, actie, naam):
             stappen.append({
                 "datum": datum, "tijd": tijd, "les": les, "trainer": "", "actie": actie,
-                "naam": naam, "patient_nr": koppeling.get(naam, ""), "opmerking": opmerking,
+                "naam": naam, "patient_nr": koppeling.get(naam, ""), "opmerking": "",
             })
 
         for datum in sorted(per_datum):
@@ -55,8 +53,7 @@ def stappenplan(rijen, koppeling, kern=KERN, kandidaat=KANDIDAAT):
             for naam in sorted(vast - aanwezig):
                 stap(datum, "verwijderen", naam)
             for naam in sorted(aanwezig - vast):
-                kand = teller[naam] / n >= kandidaat
-                stap(datum, "toevoegen", naam, "kandidaat voor kern" if kand else "")
+                stap(datum, "toevoegen", naam)
     stappen.sort(key=lambda s: (s["datum"], s["tijd"], s["les"], s["actie"], s["naam"]))
     return stappen
 
@@ -95,7 +92,7 @@ def maak_instructie(plan):
             iedereen = sorted(s["naam"] for s in per_actie["blok"] + per_actie["toevoegen"])
             regels += ["", f"--- {DAGEN[dag]} {_nl(datum)} ---"]
             if reeks:
-                erbij = [s["naam"] + (" (komt vaak)" if s["opmerking"] else "") for s in per_actie["toevoegen"]]
+                erbij = [s["naam"] for s in per_actie["toevoegen"]]
                 regels += ["   Eruit halen:", *_namen([s["naam"] for s in per_actie["verwijderen"]], "-")]
                 regels += ["   Erbij zetten:", *_namen(erbij, "+")]
             regels += [f"   Iedereen die er moet staan ({len(iedereen)}):", *_namen(iedereen)]
