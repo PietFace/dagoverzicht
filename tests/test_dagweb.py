@@ -178,7 +178,7 @@ class SnelkoppelingTests(unittest.TestCase):
         self.assertGreater(len(data), 76)
 
 
-class SnelkoppelingTests(unittest.TestCase):
+class SnelkoppelingBijwerkenTests(unittest.TestCase):
     def test_verouderde_snelkoppeling_wordt_bijgewerkt(self):
         with tempfile.TemporaryDirectory() as d:
             pad = Path(d) / "Dagoverzicht.lnk"
