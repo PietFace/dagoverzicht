@@ -129,5 +129,39 @@ class PeriodeTests(unittest.TestCase):
         self.assertIn("Anders dan de vorige periode:\n      - Oud1\n      - Oud2\n      + Nieuw1\n      + Nieuw2\n", tekst)
 
 
+class HeleDagenTests(unittest.TestCase):
+    DATUMS = ["2026-12-03", "2026-12-10", "2026-12-17"]
+
+    def maak(self, rijen):
+        from stappenplan import maak_instructie
+        plan = stappenplan(rijen, {}, hele_dagen=True)
+        return plan, maak_instructie(plan, hele_dagen=True)
+
+    def test_een_dag_onderverdeeld_per_uur(self):
+        rijen = [rij("A", d) for d in self.DATUMS] + [dict(rij("B", d), tijd="10:00") for d in self.DATUMS[:2]]
+        _, tekst = self.maak(rijen)
+        self.assertIn("hele donderdag: 3 keer", tekst)
+        self.assertIn("VASTE DAG (2), 1x neerzetten en dan de hele dag kopiëren:\n"
+                      "   09:00 - Rug:\n        A\n   10:00 - Rug:\n        B\n", tekst)
+
+    def test_blijvende_wisseling_in_een_groep_splitst_de_dag(self):
+        from stappenplan import verdeel_in_periodes
+        rest = {f"p{i}" for i in range(30)}
+        self.assertEqual(verdeel_in_periodes([rest | {"Oud1", "Oud2"}] * 5 + [rest | {"Nieuw1", "Nieuw2"}] * 5),
+                         [(0, 5), (5, 10)])
+
+    def test_vervallen_les_moet_van_de_gekopieerde_dag_af(self):
+        rijen = [rij("A", d) for d in self.DATUMS] + [dict(rij("B", d), tijd="10:00") for d in self.DATUMS[:2]]
+        _, tekst = self.maak(rijen)
+        self.assertIn("  [ 10:00 - Rug ]\n   Eruit halen:\n      - B\n", tekst[tekst.index("17-12-2026 ---"):])
+
+    def test_zelfde_persoon_op_ander_uur_wordt_verplaatst(self):
+        rijen = [rij("A", d) for d in self.DATUMS * 1] + [rij("B", d) for d in self.DATUMS]
+        rijen += [rij("A", "2026-12-24"), dict(rij("B", "2026-12-24"), tijd="10:00")]
+        plan, _ = self.maak(rijen)
+        acties = {(s["tijd"], s["actie"]) for s in plan if s["naam"] == "B" and s["datum"] == "2026-12-24"}
+        self.assertEqual(acties, {("09:00", "verwijderen"), ("10:00", "toevoegen")})
+
+
 if __name__ == "__main__":
     unittest.main()

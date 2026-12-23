@@ -19,7 +19,7 @@ HIER = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) el
 DATUM_PATROON = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
 
-def draai(lijst, koppeling, agendas, datum, formaat, uit):
+def draai(lijst, koppeling, agendas, datum, formaat, uit, hele_dagen=False):
     """Voert het dagoverzicht uit. Geeft (gelukt, tekst voor in het venster)."""
     if not DATUM_PATROON.match(datum or ""):
         return False, "De datum moet in de vorm JJJJ-MM-DD staan, bijvoorbeeld 2026-12-17."
@@ -36,6 +36,8 @@ def draai(lijst, koppeling, agendas, datum, formaat, uit):
     lijsten = [lijst] if isinstance(lijst, str) else list(lijst)
     argv = ["--lijst", *lijsten, "--agendas", agendas,
             "--datum", datum, "--uit", uit, "--formaat", formaat]
+    if hele_dagen:
+        argv.append("--hele-dagen")
     if koppeling:
         argv += ["--koppeling", koppeling]
     buf = io.StringIO()

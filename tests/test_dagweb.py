@@ -64,6 +64,12 @@ class WebTests(unittest.TestCase):
         self.assertTrue(antwoord["gelukt"])
         self.assertIn("Klaar voor invoer: 1", antwoord["tekst"])
 
+    def test_vinkje_hele_dagen(self):
+        opdracht = {"koppeling": "", "agendas": "agendas.csv", "datum": "2026-12-17", "formaat": "sessie"}
+        for aan, kop in [(True, "GEVONDEN DAGEN"), (False, "GEVONDEN GROEPEN")]:
+            _, data = self.vraag("POST", "/api/draai", {**opdracht, "hele_dagen": aan}, token="testtoken")
+            self.assertIn(kop, json.loads(data)["tekst"])
+
     def test_bestand_buiten_lijst_geweigerd(self):
         status, data = self.vraag("POST", "/api/draai", {
             "koppeling": "../geheim.csv", "agendas": "agendas.csv",

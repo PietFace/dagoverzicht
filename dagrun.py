@@ -88,6 +88,7 @@ def main(argv=None):
     parser.add_argument("--agendas", required=True, help="csv: trainer;agenda")
     parser.add_argument("--datum", required=True, help="dag in formaat YYYY-MM-DD")
     parser.add_argument("--uit", required=True, help="map voor de uitvoer")
+    parser.add_argument("--hele-dagen", action="store_true", help="instructie per hele dag in plaats van per groep")
     parser.add_argument("--formaat", choices=["declaratie", "sessie"], default="declaratie",
                         help="declaratie: tabblad 'Declaratie (aanwezig)'; sessie: sessie-overzicht (aanwezig=1, Klantgroep=Indicatie)")
     args = parser.parse_args(argv)
@@ -113,9 +114,9 @@ def main(argv=None):
     agendas = lees_csv_dict(args.agendas, "trainer", "agenda")
 
     if aantallen is not None:
-        plan = stappenplan(rijen, koppeling)
+        plan = stappenplan(rijen, koppeling, hele_dagen=args.hele_dagen)
         schrijf_csv(uit / "stappenplan.csv", plan, STAPPEN_KOLOMMEN)
-        instructie = maak_instructie(plan)
+        instructie = maak_instructie(plan, args.hele_dagen)
         (uit / "instructie.txt").write_text(instructie, encoding="utf-8")
 
     werklijst, zonder_product = werklijst_voor_dag(rijen, koppeling, agendas, args.datum, aantallen)

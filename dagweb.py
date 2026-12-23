@@ -47,6 +47,8 @@ main{max-width:980px;margin:22px auto;padding:0 20px;display:grid;gap:18px}
 .rooster{display:grid;grid-template-columns:1fr 1fr;gap:14px 18px}
 .veld label{display:block;font-weight:600;margin-bottom:6px;font-size:13px}
 select,input{width:100%;padding:9px 10px;border:1px solid #cfd8dc;border-radius:8px;font-size:14px;background:#fff;color:var(--tekst)}
+.vink{display:flex;gap:10px;align-items:center;margin-top:16px;cursor:pointer}
+.vink input{width:18px;height:18px;flex:none;margin:0}
 select:focus,input:focus{outline:2px solid var(--accent);border-color:transparent}
 .hint{color:var(--grijs);font-size:12px;margin-top:12px}
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding-top:4px}
@@ -78,6 +80,7 @@ button.primair:hover{background:var(--accent)}
     <div class="veld"><label for="agendas">agendas.csv</label><select id="agendas">{{AGENDAS}}</select></div>
     <div class="veld"><label for="datum">Datum (JJJJ-MM-DD)</label><input id="datum" value="{{VANDAAG}}"></div>
   </div>
+  <label class="vink"><input type="checkbox" id="heledagen"> <span><b>Hele dagen kopiëren</b> &ndash; instructie per dag, onderverdeeld per uur (uit = per groep)</span></label>
   <div class="hint">Zet je bestanden in de map <b>invoer</b> naast het programma. Daarna verschijnen ze hier.</div>
   <div class="knoppen">
     <button class="primair" onclick="maak()">Maak overzicht</button>
@@ -108,7 +111,7 @@ function maak(){
     if (!v(id)) { zet(uit, "Kies eerst een bestand bij " + id + ".csv (zet het bestand in de map invoer).", "fout"); return; }
   }
   zet(uit, "Bezig...");
-  post("/api/draai", {koppeling:v("koppeling"), agendas:v("agendas"), datum:v("datum"), formaat:v("formaat")})
+  post("/api/draai", {koppeling:v("koppeling"), agendas:v("agendas"), datum:v("datum"), formaat:v("formaat"), hele_dagen:document.getElementById("heledagen").checked})
     .then(r => zet(uit, r.tekst, r.gelukt ? "ok" : "fout"));
 }
 function openMap(){ post("/api/open-map", {}); }
@@ -285,7 +288,7 @@ def maak_handler(invoer, uit, token, laatste_ping):
                 gelukt, tekst = gui.draai(
                     [str(invoer / n) for n in exports], str(invoer / kop) if kop else "",
                     str(invoer / body["agendas"]), body.get("datum", ""),
-                    body.get("formaat", "sessie"), str(uit))
+                    body.get("formaat", "sessie"), str(uit), body.get("hele_dagen") is True)
                 return self._json(200, {"gelukt": gelukt, "tekst": tekst})
             return self._json(404, {"tekst": "Onbekende opdracht."})
 
