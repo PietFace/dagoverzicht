@@ -178,5 +178,16 @@ class SnelkoppelingTests(unittest.TestCase):
         self.assertGreater(len(data), 76)
 
 
+class SnelkoppelingTests(unittest.TestCase):
+    def test_verouderde_snelkoppeling_wordt_bijgewerkt(self):
+        with tempfile.TemporaryDirectory() as d:
+            pad = Path(d) / "Dagoverzicht.lnk"
+            oud = dagweb._lnk_bytes(r"C:\oud\pythonw.exe", '"C:\\oud\\start.pyw"', r"C:\oud", "x", "Dagoverzicht")
+            nieuw = dagweb._lnk_bytes(r"C:\nieuw\pythonw.exe", '"C:\\nieuw\\start.pyw"', r"C:\nieuw", "x", "Dagoverzicht")
+            for inhoud in (oud, nieuw, nieuw):
+                self.assertEqual(dagweb._schrijf_als_anders(str(pad), inhoud), str(pad))
+                self.assertEqual(pad.read_bytes(), inhoud)
+
+
 if __name__ == "__main__":
     unittest.main()

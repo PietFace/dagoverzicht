@@ -378,7 +378,7 @@ def bureaublad():
 
 
 def maak_snelkoppeling():
-    """Snelkoppeling op het bureaublad (alleen Windows). Wordt één keer gemaakt."""
+    """Snelkoppeling op het bureaublad (alleen Windows). Wijst een bestaande naar een oude map of Python, dan wordt die bijgewerkt."""
     if os.name != "nt":
         return None
     exe = sys.executable
@@ -386,11 +386,13 @@ def maak_snelkoppeling():
         exe = exe[:-10] + "pythonw.exe"
     script = str(HIER / "start_dagoverzicht.pyw")
     pad = os.path.join(bureaublad(), "Dagoverzicht.lnk")
-    if os.path.exists(pad):
-        return pad
+    return _schrijf_als_anders(pad, _lnk_bytes(exe, f'"{script}"', str(HIER), exe, "Dagoverzicht"))
+
+
+def _schrijf_als_anders(pad, inhoud):
     try:
-        with open(pad, "wb") as f:
-            f.write(_lnk_bytes(exe, f'"{script}"', str(HIER), exe, "Dagoverzicht"))
+        if not os.path.exists(pad) or Path(pad).read_bytes() != inhoud:
+            Path(pad).write_bytes(inhoud)
         return pad
     except OSError:
         return None
