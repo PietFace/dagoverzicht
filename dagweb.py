@@ -21,6 +21,7 @@ from pathlib import Path
 
 import gui
 import update
+import zoek
 
 HIER = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent
 INVOER = HIER / "invoer"
@@ -60,9 +61,11 @@ button:hover{border-color:var(--accent)}
 button.primair{background:var(--donker);color:#fff;border-color:var(--donker);font-weight:600}
 button.primair:hover{background:var(--accent)}
 #updatestatus{margin-left:auto;font-size:13px;color:var(--grijs)}
-#uitvoer{white-space:pre-wrap;font-family:Consolas,"Courier New",monospace;font-size:13px;line-height:1.5;min-height:200px;padding:14px;border-radius:8px;background:#fbfcfd;border:1px solid #e3e9ec;margin:0}
-#uitvoer.ok{background:var(--ok);color:var(--ok-t);border-color:#bfe3c9}
-#uitvoer.fout{background:var(--fout);color:var(--fout-t);border-color:#f5c2be}
+.zoekrij{display:flex;gap:10px}
+#zoekuit{margin-top:14px;min-height:0;max-height:480px;overflow:auto}
+.uitvoer{white-space:pre-wrap;font-family:Consolas,"Courier New",monospace;font-size:13px;line-height:1.5;min-height:200px;padding:14px;border-radius:8px;background:#fbfcfd;border:1px solid #e3e9ec;margin:0}
+.uitvoer.ok{background:var(--ok);color:var(--ok-t);border-color:#bfe3c9}
+.uitvoer.fout{background:var(--fout);color:var(--fout-t);border-color:#f5c2be}
 .melding{font-size:13px;padding:8px 12px;border-radius:8px;display:inline-block}
 .melding.ok{background:var(--ok);color:var(--ok-t)}
 .melding.fout{background:var(--fout);color:var(--fout-t)}
@@ -93,8 +96,16 @@ button.primair:hover{background:var(--accent)}
   </div>
 </section>
 <section class="kaart">
+  <h2>Iemand opzoeken</h2>
+  <form class="zoekrij" onsubmit="zoekIemand();return false">
+    <input id="zoekterm" placeholder="Typ een (deel van een) naam" autocomplete="off" aria-label="Naam">
+    <button class="primair" type="submit">Zoek</button>
+  </form>
+  <pre id="zoekuit" class="uitvoer" style="display:none"></pre>
+</section>
+<section class="kaart">
   <h2>Uitvoer</h2>
-  <pre id="uitvoer">Kies de bestanden en klik op Maak overzicht.</pre>
+  <pre id="uitvoer" class="uitvoer">Kies de bestanden en klik op Maak overzicht.</pre>
 </section>
 </main>
 <script>
@@ -105,7 +116,13 @@ async function post(pad, body){
   const r = await fetch(pad, {method:"POST", headers:{"X-Token":T,"Content-Type":"application/json"}, body:JSON.stringify(body||{})});
   return r.json();
 }
-function zet(el, tekst, soort){ el.textContent = tekst; el.className = soort || ""; }
+function zet(el, tekst, soort){ el.textContent = tekst; el.className = (el.tagName === "PRE" ? "uitvoer " : "") + (soort || ""); }
+function zoekIemand(){
+  const el = document.getElementById("zoekuit"); el.style.display = "";
+  zet(el, "Bezig met zoeken...");
+  post("/api/zoek", {naam:v("zoekterm"), hele_dagen:document.getElementById("heledagen").checked})
+    .then(r => zet(el, r.tekst, r.gelukt ? "" : "fout"));
+}
 function maak(){
   for (const id of ["agendas"]) {
     if (!v(id)) { zet(uit, "Kies eerst een bestand bij " + id + ".csv (zet het bestand in de map invoer).", "fout"); return; }
@@ -277,6 +294,16 @@ def maak_handler(invoer, uit, token, laatste_ping):
                 if resultaat.get("ok"):
                     threading.Thread(target=_herstart, daemon=True).start()
                 return self._json(200, resultaat)
+            if pad == "/api/zoek":
+                exports = _export_bestanden(invoer)
+                if not exports:
+                    return self._json(200, {"tekst": "Er staan nog geen exports in de map invoer.", "gelukt": False})
+                try:
+                    gelukt, tekst = zoek.zoek([str(invoer / n) for n in exports], str(body.get("naam") or ""),
+                                              body.get("hele_dagen") is True)
+                except Exception as fout:
+                    gelukt, tekst = False, f"Zoeken lukt niet met deze exports ({type(fout).__name__}: {fout})."
+                return self._json(200, {"gelukt": gelukt, "tekst": tekst})
             if pad == "/api/draai":
                 exports = _export_bestanden(invoer)
                 csvs = _bestanden(invoer, {".csv"})
